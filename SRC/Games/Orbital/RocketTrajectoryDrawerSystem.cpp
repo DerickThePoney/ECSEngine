@@ -267,13 +267,27 @@ void RocketTrajectoryDrawerSystem::Build()
     bool bCloseLeg = state.FOrbitalEnergy < 0.0;
     u32 leg = 0;
     dvec3 legOrigin = parentPos;
+    TrajectoryPolyline currentFrameLine;
+    dvec3 currentFrameOrigin;
+    bool bCurrentFrameLine = false;
+
+    auto FinishLeg = [&]()
+    {
+        PushLine(FPolylines, line);
+        if (bCurrentFrameLine)
+        {
+            currentFrameLine.FbClosed = line.FbClosed;
+            PushLine(FPolylines, currentFrameLine);
+            bCurrentFrameLine = false;
+        }
+    };
 
     while (leg < MaxLegs)
     {
         if (stepsLeft == 0)
         {
             line.FbClosed = bCloseLeg;
-            PushLine(FPolylines, line);
+            FinishLeg();
             break;
         }
 
@@ -281,7 +295,7 @@ void RocketTrajectoryDrawerSystem::Build()
         if (dt <= 1e-8)
         {
             line.FbClosed = bCloseLeg;
-            PushLine(FPolylines, line);
+            FinishLeg();
             break;
         }
 
@@ -289,7 +303,7 @@ void RocketTrajectoryDrawerSystem::Build()
         dvec3 relativeVel;
         if (!KeplerPropagator::Advance(state, dt, relativePos, relativeVel))
         {
-            PushLine(FPolylines, line);
+            FinishLeg();
             break;
         }
 
@@ -300,7 +314,7 @@ void RocketTrajectoryDrawerSystem::Build()
         dvec3 stepParentVel;
         if (!predictor.Predict(parent, time, stepParentPos, stepParentVel))
         {
-            PushLine(FPolylines, line);
+            FinishLeg();
             break;
         }
 
@@ -308,13 +322,18 @@ void RocketTrajectoryDrawerSystem::Build()
         const dvec3 worldVel = stepParentVel + relativeVel;
         line.FPoints.push_back(ToVec3(legOrigin + relativePos));
         line.FTimes.push_back(time);
+        if (bCurrentFrameLine)
+        {
+            currentFrameLine.FPoints.push_back(ToVec3(currentFrameOrigin + relativePos));
+            currentFrameLine.FTimes.push_back(time);
+        }
 
         const EntityId nextParent = predictor.NextParent(parent, worldPos, time);
         if (nextParent == parent)
             continue;
 
         line.FbClosed = false;
-        PushLine(FPolylines, line);
+        FinishLeg();
 
         leg++;
         if (leg >= MaxLegs)
@@ -346,6 +365,20 @@ void RocketTrajectoryDrawerSystem::Build()
         line.FColor = config.LegColorPacked(leg);
         line.FPoints.push_back(ToVec3(worldPos));
         line.FTimes.push_back(time);
+
+        const OrbitalPathFollowerModule* legFollower = followerAccessor[parent];
+        dvec3 parentNow;
+        dvec3 parentVelocityNow;
+        if (parent != parentId && legFollower != nullptr && legFollower->Initialized() && predictor.Predict(parent, 0.0, parentNow, parentVelocityNow))
+        {
+            currentFrameOrigin = parentNow;
+            currentFrameLine = TrajectoryPolyline{};
+            currentFrameLine.FColor = line.FColor;
+            currentFrameLine.FbClosed = false;
+            currentFrameLine.FPoints.push_back(ToVec3(parentNow + (worldPos - legOrigin)));
+            currentFrameLine.FTimes.push_back(time);
+            bCurrentFrameLine = true;
+        }
     }
 }
 } // namespace ECSEngine
