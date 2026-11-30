@@ -30,6 +30,8 @@ public:
 
     bool Update();
 
+    const PlanetNode* FindNode(const EntityId& planetId) const;
+
     void DrawDebug(Rendering::DrawCommandBuffer* buffer, const Rendering::MaterialInstanceHandle& material);
 
 private:

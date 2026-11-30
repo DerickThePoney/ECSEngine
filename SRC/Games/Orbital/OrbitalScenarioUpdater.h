@@ -10,6 +10,7 @@
 #include "PlanetGravitySystem.h"
 #include "PlanetOrbitDrawerSystem.h"
 #include "PlanetOrbitalPathFollowingSystem.h"
+#include "RocketTrajectoryDrawerSystem.h"
 #include "RocketControllerSystem.h"
 #include "RocketDragSystem.h"
 #include "RocketMassSystem.h"
@@ -59,6 +60,7 @@ private:
     RocketStagingSystem FRocketStagingSystem;
     PlanetOrbitalPathFollowingSystem FPlanetOrbitSystem;
     PlanetOrbitDrawerSystem FPlanetOrbitDrawer;
+    RocketTrajectoryDrawerSystem FRocketTrajectoryDrawer;
     KeplerWarpCaptureSystem FKeplerWarpCaptureSystem;
     KeplerWarpAdvanceSystem FKeplerWarpAdvanceSystem;
 

@@ -117,12 +117,7 @@ void RocketUIController::VirtualUpdate()
         ImGui::Text("Periapsis : %.3f", periapsisAltitude);
         ImGui::Text("Apoapsis : %.3f", (energy < 0) ? apoapsisAltitude : -1.f);
 
-        FHasPeriapsis = false;
-        FHasApoapsis = false;
         FHasTransferBurn = false;
-        FOrbitPoints.clear();
-
-        ImGui::Checkbox("Draw predicted trajectory", &FDrawPredictedPath);
 
         ImGui::SeparatorText("Engine data");
         ImGui::Text("Engine activated : %d", rocketManager.EngineFiring());
@@ -178,43 +173,6 @@ void RocketUIController::VirtualUpdate()
             FSASTargetOrigin = RocketPosition;
             FSASTargetDirection = Normalize(nose);
             FHasSASTargetDraw = true;
-        }
-
-        if (FDrawPredictedPath)
-        {
-            const float mu = planetModule->PlanetGravityConstant();
-            const vec3 eVec = Cross(RocketVelocity, h) * (1.f / mu) - UpDirection;
-            vec3 periDir;
-            if (LengthSq(eVec) < 1.e-8f)
-            {
-                const vec3 fallback = (fabsf(h.y) < 0.9f * Length(h)) ? vec3(0.f, 1.f, 0.f) : vec3(1.f, 0.f, 0.f);
-                periDir = Normalize(Cross(h, fallback));
-            }
-            else
-            {
-                periDir = Normalize(eVec);
-            }
-            FPeriapsis = PlanetPosition + periDir * periapsisRadius;
-            FHasPeriapsis = true;
-            if (energy < 0.f && hSq > 1.e-4f)
-            {
-                const vec3 motionDir = Normalize(Cross(h, periDir));
-                const float eDraw = Min(eccentricity, 0.999f);
-                const float p = hSq / mu;
-                constexpr u32 sampleCount = 128;
-                FOrbitPoints.resize(sampleCount);
-                for (u32 i = 0; i < sampleCount; ++i)
-                {
-                    const float theta = (float)i / (float)sampleCount * 2.f * Pi();
-                    const float cosTheta = Cos(theta);
-                    const float sinTheta = Sin(theta);
-                    const float rho = p / Max(1.f + eDraw * cosTheta, 1.e-4f);
-                    const vec3 direction = periDir * cosTheta + motionDir * sinTheta;
-                    FOrbitPoints[i] = PlanetPosition + direction * rho;
-                }
-                FApoapsis = PlanetPosition - periDir * (semiMajor * (1.f + eccentricity));
-                FHasApoapsis = true;
-            }
         }
 
         const float transferRadius = LPlanetToRocket;
@@ -293,12 +251,6 @@ void RocketUIController::VirtualUpdate()
 
 void RocketUIController::DrawDebug(Rendering::DrawCommandBuffer* buffer, const Rendering::MaterialInstanceHandle& material) const
 {
-    if (!FOrbitPoints.empty())
-        buffer->DrawLines(material, FOrbitPoints.data(), (u32)FOrbitPoints.size(), 0xFFFFFF00u, true);
-    if (FHasPeriapsis)
-        buffer->DrawDebugSphere(material, FPeriapsis, 10.f, 0xFF00FF00u);
-    if (FHasApoapsis)
-        buffer->DrawDebugSphere(material, FApoapsis, 10.f, 0xFF0000FFu);
     if (FHasTransferBurn)
         buffer->DrawDebugSphere(material, FTransferBurn, 150.f, 0xFF44FF88u);
 

@@ -13,6 +13,21 @@ public:
     void Save() const;
     void ClampValues();
 
+    u32 SampleCount() const { return FSampleCount; }
+    float HyperbolaTimeCap() const { return FHyperbolaTimeCap; }
+    float BurnVectorScale() const { return FBurnVectorScale; }
+    float MarkerSize() const { return FMarkerSize; }
+    float NodeCircleRadiusFraction() const { return FNodeCircleRadiusFraction; }
+    float BurnStartCircleRadiusFraction() const { return FBurnStartCircleRadiusFraction; }
+
+    u32 CoastColorPacked() const { return PackDrawColor(FCoastColor); }
+    u32 PostBurnColorPacked() const { return PackDrawColor(FPostBurnColor); }
+    u32 BurnVectorColorPacked() const { return PackDrawColor(FBurnVectorColor); }
+    u32 PeriapsisColorPacked() const { return PackDrawColor(FPeriapsisColor); }
+    u32 ApoapsisColorPacked() const { return PackDrawColor(FApoapsisColor); }
+    u32 NodeCircleColorPacked() const { return PackDrawColor(FNodeCircleColor); }
+    u32 BurnStartCircleColorPacked() const { return PackDrawColor(FBurnStartCircleColor); }
+
     SERIALIZE()
     {
         PROPERTYFIELD(CoastColor, DrawColorFromAbgr(0xFFFFFF00u));

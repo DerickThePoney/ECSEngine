@@ -143,6 +143,18 @@ bool PlanetarySOIManager::Update()
     return bChanged;
 }
 
+const PlanetNode* PlanetarySOIManager::FindNode(const EntityId& planetId) const
+{
+    if (!FbInitialized)
+        return nullptr;
+
+    const auto it = FEntityToNodeIdx.find(planetId);
+    if (it == FEntityToNodeIdx.end())
+        return nullptr;
+
+    return &FPlanetNodes[it->second];
+}
+
 void PlanetarySOIManager::DrawDebug(Rendering::DrawCommandBuffer* buffer, const Rendering::MaterialInstanceHandle& material)
 {
     if (!FbInitialized)
