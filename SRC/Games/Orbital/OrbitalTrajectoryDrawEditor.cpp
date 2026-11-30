@@ -50,7 +50,10 @@ void DrawRocketTrajectoryTab()
     bool changed = false;
 
     ImGui::SeparatorText("Colors");
-    changed |= EditColor("Coast", config.FCoastColor);
+    changed |= EditColor("Leg 1", config.FLegColor0);
+    changed |= EditColor("Leg 2", config.FLegColor1);
+    changed |= EditColor("Leg 3", config.FLegColor2);
+    changed |= EditColor("Leg 4", config.FLegColor3);
     changed |= EditColor("Post-burn", config.FPostBurnColor);
     changed |= EditColor("Burn direction", config.FBurnVectorColor);
     changed |= EditColor("Periapsis", config.FPeriapsisColor);

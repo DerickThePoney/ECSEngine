@@ -20,7 +20,12 @@ public:
     float NodeCircleRadiusFraction() const { return FNodeCircleRadiusFraction; }
     float BurnStartCircleRadiusFraction() const { return FBurnStartCircleRadiusFraction; }
 
-    u32 CoastColorPacked() const { return PackDrawColor(FCoastColor); }
+    static constexpr u32 LegColorCount = 4;
+    u32 LegColorPacked(u32 leg) const
+    {
+        const vec4* colors[LegColorCount] = { &FLegColor0, &FLegColor1, &FLegColor2, &FLegColor3 };
+        return PackDrawColor(*colors[leg % LegColorCount]);
+    }
     u32 PostBurnColorPacked() const { return PackDrawColor(FPostBurnColor); }
     u32 BurnVectorColorPacked() const { return PackDrawColor(FBurnVectorColor); }
     u32 PeriapsisColorPacked() const { return PackDrawColor(FPeriapsisColor); }
@@ -30,7 +35,10 @@ public:
 
     SERIALIZE()
     {
-        PROPERTYFIELD(CoastColor, DrawColorFromAbgr(0xFFFFFF00u));
+        PROPERTYFIELD(LegColor0, DrawColorFromAbgr(0xFFFFFF00u));
+        PROPERTYFIELD(LegColor1, vec4(1.f, 0.25f, 0.85f, 1.f));
+        PROPERTYFIELD(LegColor2, vec4(0.3f, 0.55f, 1.f, 1.f));
+        PROPERTYFIELD(LegColor3, vec4(1.f, 0.78f, 0.15f, 1.f));
         PROPERTYFIELD(PostBurnColor, DrawColorFromAbgr(0xFF44FF88u));
         PROPERTYFIELD(BurnVectorColor, DrawColorFromAbgr(0xFF00FFFFu));
         PROPERTYFIELD(PeriapsisColor, DrawColorFromAbgr(0xFF00FF00u));
@@ -45,7 +53,10 @@ public:
         PROPERTYFIELD(BurnStartCircleRadiusFraction, 0.008f);
     }
 
-    vec4 FCoastColor = DrawColorFromAbgr(0xFFFFFF00u);
+    vec4 FLegColor0 = DrawColorFromAbgr(0xFFFFFF00u);
+    vec4 FLegColor1 = vec4(1.f, 0.25f, 0.85f, 1.f);
+    vec4 FLegColor2 = vec4(0.3f, 0.55f, 1.f, 1.f);
+    vec4 FLegColor3 = vec4(1.f, 0.78f, 0.15f, 1.f);
     vec4 FPostBurnColor = DrawColorFromAbgr(0xFF44FF88u);
     vec4 FBurnVectorColor = DrawColorFromAbgr(0xFF00FFFFu);
     vec4 FPeriapsisColor = DrawColorFromAbgr(0xFF00FF00u);

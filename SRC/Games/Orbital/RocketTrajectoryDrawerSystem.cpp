@@ -254,9 +254,8 @@ void RocketTrajectoryDrawerSystem::Build()
     if (duration <= 0.0)
         return;
 
-    const u32 coastColor = config.CoastColorPacked();
     TrajectoryPolyline line;
-    line.FColor = coastColor;
+    line.FColor = config.LegColorPacked(0);
     line.FbClosed = false;
     line.FPoints.push_back(rocketPos);
     line.FTimes.push_back(0.0);
@@ -342,7 +341,7 @@ void RocketTrajectoryDrawerSystem::Build()
         bCloseLeg = state.FOrbitalEnergy < 0.0;
 
         line = TrajectoryPolyline{};
-        line.FColor = coastColor;
+        line.FColor = config.LegColorPacked(leg);
         line.FPoints.push_back(ToVec3(worldPos));
         line.FTimes.push_back(time);
     }
