@@ -266,6 +266,7 @@ void RocketTrajectoryDrawerSystem::Build()
     u32 stepsLeft = sampleCount;
     bool bCloseLeg = state.FOrbitalEnergy < 0.0;
     u32 leg = 0;
+    dvec3 legOrigin = parentPos;
 
     while (leg < MaxLegs)
     {
@@ -305,7 +306,7 @@ void RocketTrajectoryDrawerSystem::Build()
 
         const dvec3 worldPos = stepParentPos + relativePos;
         const dvec3 worldVel = stepParentVel + relativeVel;
-        line.FPoints.push_back(ToVec3(worldPos));
+        line.FPoints.push_back(ToVec3(legOrigin + relativePos));
         line.FTimes.push_back(time);
 
         const EntityId nextParent = predictor.NextParent(parent, worldPos, time);
@@ -336,6 +337,7 @@ void RocketTrajectoryDrawerSystem::Build()
             break;
 
         parent = nextParent;
+        legOrigin = nextPos;
         legEnd = time + duration;
         stepsLeft = sampleCount;
         bCloseLeg = state.FOrbitalEnergy < 0.0;
