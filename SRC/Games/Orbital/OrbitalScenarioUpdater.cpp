@@ -79,6 +79,7 @@ void OrbitalScenarioUpdater::Initialise()
     FRocketMassSystem.Init();
     FRocketStagingSystem.Init();
     FPlanetOrbitSystem.Init();
+    FPlanetOrbitDrawer.Init();
     FKeplerWarpCaptureSystem.Init();
     FKeplerWarpAdvanceSystem.Init();
 
@@ -129,6 +130,7 @@ void OrbitalScenarioUpdater::Destroy()
     FCameraMoverSystem.Destroy();
     FPlanetGravitySystem.Destroy();
     FPlanetOrbitSystem.Destroy();
+    FPlanetOrbitDrawer.Destroy();
     FKeplerWarpCaptureSystem.Destroy();
     FKeplerWarpAdvanceSystem.Destroy();
 
@@ -256,7 +258,6 @@ void OrbitalScenarioUpdater::DebugRender()
         }
 
         FRocketUIController.DrawDebug(buffer, handle);
-        FPlanetOrbitSystem.DrawDebug(buffer, handle);
         FCameraMoverSystem.DrawDebug(buffer, handle);
         PlanetarySOIManager::Instance().DrawDebug(buffer, handle);
 
@@ -276,6 +277,15 @@ void OrbitalScenarioUpdater::Render()
 
     FCameraMoverSystem.Update();
     Rendering::GameRenderer::Instance().Render();
+
+    ADJUSTABLE_DEBUG_PARAMETER_BOOLEAN(drawTrajectories, false, "Draw trajectories", "Orbital/Trajectories");
+    const bool bShowTrajectories = FCameraMoverSystem.CameraMode() == ECameraMode::MAP_MODE || drawTrajectories;
+    FPlanetOrbitDrawer.SetVisible(bShowTrajectories);
+    if (bShowTrajectories)
+    {
+        FPlanetOrbitDrawer.Update();
+        FPlanetOrbitDrawer.Submit();
+    }
 
     UI::RmlUiManager::Instance().Render();
     Rendering::FinalCombinePass::Instance().SetTextures(Rendering::GameRenderer::Instance().GetFinalTexture(), UI::RmlUiManager::Instance().GetTexture());

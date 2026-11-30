@@ -13,6 +13,9 @@ public:
     void Save() const;
     void ClampValues();
 
+    u32 SampleCount() const { return FSampleCount; }
+    u32 RingColorPacked() const { return PackDrawColor(FRingColor); }
+
     SERIALIZE()
     {
         PROPERTYFIELD(RingColor, DrawColorFromAbgr(0xFF66CCFFu));

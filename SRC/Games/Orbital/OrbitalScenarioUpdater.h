@@ -8,6 +8,7 @@
 #include "OrbitalCameraMoverSystem.h"
 #include "PhysicsFloatingOriginSystem.h"
 #include "PlanetGravitySystem.h"
+#include "PlanetOrbitDrawerSystem.h"
 #include "PlanetOrbitalPathFollowingSystem.h"
 #include "RocketControllerSystem.h"
 #include "RocketDragSystem.h"
@@ -57,6 +58,7 @@ private:
     RocketMassSystem FRocketMassSystem;
     RocketStagingSystem FRocketStagingSystem;
     PlanetOrbitalPathFollowingSystem FPlanetOrbitSystem;
+    PlanetOrbitDrawerSystem FPlanetOrbitDrawer;
     KeplerWarpCaptureSystem FKeplerWarpCaptureSystem;
     KeplerWarpAdvanceSystem FKeplerWarpAdvanceSystem;
 
