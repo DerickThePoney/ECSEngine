@@ -7,15 +7,19 @@
 #include "ECSCore/WorldManager.h"
 #include "ECSGameplay_Common/ScenarioFactory.h"
 #include "FuelTankModule.h"
+#include "ImGuiTools/TrajectoryDrawEditor.h"
 #include "KeplerWarpModule.h"
 #include "MapModeCameraMoverModule.h"
 #include "NozzleEngineModule.h"
 #include "OrbitalPathFollowerModule.h"
 #include "OrbitalScenarioUpdater.h"
+#include "OrbitalTrajectoryDrawEditor.h"
 #include "PlanetAtmosphereModule.h"
 #include "PlanetGravityModule.h"
+#include "PlanetOrbitDrawConfig.h"
 #include "RocketCameraMoverModule.h"
 #include "RocketManagerModule.h"
+#include "RocketTrajectoryDrawConfig.h"
 
 CEREAL_REGISTER_TYPE(ECSEngine::OrbitalLoader);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(ECSEngine::ILoader, ECSEngine::OrbitalLoader);
@@ -52,11 +56,25 @@ bool OrbitalLoader::VirtualInitialise()
     world->AddController<MapModeCameraMoverModule>();
 
     SetScenarioFactory(&CreateOrbitalScenario);
+
+    PlanetOrbitDrawConfig::CreateIFP();
+    PlanetOrbitDrawConfig::Instance().Initialize();
+    RocketTrajectoryDrawConfig::CreateIFP();
+    RocketTrajectoryDrawConfig::Instance().Initialize();
+    ImGUITools::SetTrajectoryDrawEditorDrawer(&ImGUITools::DrawOrbitalTrajectoryDrawEditor);
+
     return true;
 }
 
 void OrbitalLoader::VirtualShutdown()
 {
     ILoader::VirtualShutdown();
+
+    ImGUITools::SetTrajectoryDrawEditorDrawer(nullptr);
+
+    if (RocketTrajectoryDrawConfig::HasInstance())
+        RocketTrajectoryDrawConfig::Destroy();
+    if (PlanetOrbitDrawConfig::HasInstance())
+        PlanetOrbitDrawConfig::Destroy();
 }
 } // namespace ECSEngine

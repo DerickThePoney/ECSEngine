@@ -27,6 +27,7 @@
 #include "RenderingCore/TexturesManager.h"
 #include "ResourceCacheDebug.h"
 #include "SceneManagerEditor.h"
+#include "TrajectoryDrawEditor.h"
 
 #include <fstream>
 
@@ -91,6 +92,8 @@ void MainMenuBar(WindowsToShow& options, vec2& parOutMenuBarHeight, IOScene& par
             ImGui::MenuItem("Scene templates", NULL, &options.showEntityTemplateEditor);
             if (HasGameRulesEditor())
                 ImGui::MenuItem("Gameplay rules", NULL, &options.showGameplayRulesEditor);
+            if (HasTrajectoryDrawEditor())
+                ImGui::MenuItem("Trajectory drawing", NULL, &options.showTrajectoryDrawEditor);
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Physics"))
@@ -365,6 +368,9 @@ void DrawSceneEditorMainMenu(SceneScenario* parScene, WindowsToShow& parOutWindo
 
     if (parOutWindowsToShow.showGameplayRulesEditor && HasGameRulesEditor())
         DrawGameRulesEditor(&parOutWindowsToShow.showGameplayRulesEditor, menuBarHeight.y);
+
+    if (parOutWindowsToShow.showTrajectoryDrawEditor && HasTrajectoryDrawEditor())
+        DrawTrajectoryDrawEditor(&parOutWindowsToShow.showTrajectoryDrawEditor, menuBarHeight.y);
 
     if (parOutWindowsToShow.showResourceCache)
         DrawResourceCacheDebug(&parOutWindowsToShow.showResourceCache);
