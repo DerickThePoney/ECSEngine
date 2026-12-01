@@ -140,6 +140,8 @@ public:
     const EntityId RootId() const;
     const EntityId RootIdForDebrisIndex(u32 Index) const;
 
+    ManeuverNode& GetManeuverNode() { return FManeuverNode; }
+
     bool WantsStaging() const { return FbWantsStaging; }
     void SetStaging(bool Value) { FbWantsStaging = Value; }
 
@@ -211,6 +213,8 @@ protected:
     i32 NextDecouplerIndex() const;
 
 private:
+    ManeuverNode FManeuverNode;
+
     RocketPartGroup FActive;
 
     struct Debris
