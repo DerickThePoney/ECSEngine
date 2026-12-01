@@ -10,6 +10,7 @@
 #include "ECSGameplay_Common/PositionModule.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
 #include "MapModeCameraMoverModule.h"
+#include "OrbitalMousePolicyManager.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
 #include "RenderingCore/Carrier.h"
@@ -133,7 +134,10 @@ void OrbitalCameraMoverSystem::VirtualUpdate()
     ModuleSystem::VirtualUpdate();
 
     if (FMapModeChange.Evaluate())
+    {
         FCameraMode = (ECameraMode)(((u8)FCameraMode + 1) % (u8)ECameraMode::LENGTH);
+        OnCameraModeToggle();
+    }
 
     switch (FCameraMode)
     {
@@ -264,6 +268,26 @@ void OrbitalCameraMoverSystem::UpdateMapMode()
             FMapNearActive = true;
         }
         camera->SetNear(Max(0.1f, distance * 1.e-3f));
+    }
+}
+
+void OrbitalCameraMoverSystem::OnCameraModeToggle()
+{
+    IMousePolicy* mousePolicy = OrbitalMousePolicyManager::Instance().GetMousePolicy<IMousePolicy>(MousePolicyType::PLACE_MANEUVER_NODE);
+    AssertRelease(mousePolicy != nullptr);
+
+    switch (FCameraMode)
+    {
+    case ECameraMode::ROCKET_CHASE:
+    {
+        mousePolicy->Deactivate();
+        break;
+    }
+    case ECameraMode::MAP_MODE:
+    {
+        mousePolicy->Activate();
+        break;
+    }
     }
 }
 

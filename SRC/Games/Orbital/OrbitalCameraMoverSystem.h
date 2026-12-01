@@ -32,6 +32,8 @@ private:
     void UpdateRocketChase();
     void UpdateMapMode();
 
+    void OnCameraModeToggle();
+
     MouseButtonCommand FMiddleMouseRotation;
     MouseScrollCommand FMiddleMouseScroll;
 
