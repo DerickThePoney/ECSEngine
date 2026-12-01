@@ -95,6 +95,9 @@ void OrbitalScenarioUpdater::Initialise()
 
     OrbitalMousePolicyManager::CreateIFP();
     OrbitalMousePolicyManager::Instance().Initialise();
+    PlaceManeuverNodeMousePolicy* placeNode = OrbitalMousePolicyManager::Instance().GetMousePolicy<PlaceManeuverNodeMousePolicy>(MousePolicyType::PLACE_MANEUVER_NODE);
+    if (placeNode != nullptr)
+        placeNode->SetTrajectoryDrawer(&FRocketTrajectoryDrawer);
 
     FRocketUIController.Init();
 
