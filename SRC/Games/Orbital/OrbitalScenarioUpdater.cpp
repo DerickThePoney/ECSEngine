@@ -12,6 +12,8 @@
 #include "ECSCore/WorldManager.h"
 #include "ECSGameplay_Common/PhysicsJointSpawner.h"
 #include "Physics/PhysicsAPI.h"
+#include "OrbitalMousePolicyManager.h"
+#include "PlaceManeuverNodeMousePolicy.h"
 #include "PlanetarySOIManager.h"
 #include "Rendering/FinalCombinePass.h"
 #include "Rendering/GameRenderer.h"
@@ -91,6 +93,9 @@ void OrbitalScenarioUpdater::Initialise()
     TimeWarpManager::CreateIFP();
     TimeWarpManager::Instance().Initialize();
 
+    OrbitalMousePolicyManager::CreateIFP();
+    OrbitalMousePolicyManager::Instance().Initialise();
+
     FRocketUIController.Init();
 
     FScenario->Initialise();
@@ -108,6 +113,12 @@ void OrbitalScenarioUpdater::Destroy()
     }
 
     FRocketUIController.Destroy();
+
+    if (OrbitalMousePolicyManager::HasInstance())
+    {
+        OrbitalMousePolicyManager::Instance().Shutdown();
+        OrbitalMousePolicyManager::Destroy();
+    }
 
     TimeWarpManager::Destroy();
     PlanetarySOIManager::Destroy();
@@ -233,6 +244,14 @@ void OrbitalScenarioUpdater::GameplayUpdate()
 
 void OrbitalScenarioUpdater::UIUpdate()
 {
+    PlaceManeuverNodeMousePolicy* placeNode = OrbitalMousePolicyManager::Instance().GetMousePolicy<PlaceManeuverNodeMousePolicy>(MousePolicyType::PLACE_MANEUVER_NODE);
+    const bool bMapMode = FCameraMoverSystem.CameraMode() == ECameraMode::MAP_MODE;
+    if (placeNode != nullptr && bMapMode && !placeNode->IsActivated())
+        placeNode->Activate();
+    else if (placeNode != nullptr && !bMapMode && placeNode->IsActivated())
+        placeNode->Deactivate();
+    OrbitalMousePolicyManager::Instance().Update();
+
     Rendering::ImGUI::SetImGuiContext(Rendering::RenderPassId::IMGUI_UI_PASS);
     FRocketUIController.Update();
     UI::RmlUiManager::Instance().Update();

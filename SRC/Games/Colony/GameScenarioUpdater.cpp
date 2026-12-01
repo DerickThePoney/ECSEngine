@@ -12,7 +12,7 @@
 #include "ECSCore/WorldManager.h"
 #include "CircularBuildingGrid.h"
 #include "EnergySystem.h"
-#include "MousePolicyManager.h"
+#include "ColonyMousePolicyManager.h"
 #include "ResourceManager.h"
 #include "ImGuiTools/ResourceCacheDebug.h"
 #include "ECSGameplay_Common/NavMeshPathfindingManager.h"
@@ -87,8 +87,8 @@ void GameScenarioUpdater::Initialise()
     Rendering::FinalCombinePass::CreateIFP();
     Rendering::FinalCombinePass::Instance().Initialise();
 
-    MousePolicyManager::CreateIFP();
-    MousePolicyManager::Instance().Initialise();
+    ColonyMousePolicyManager::CreateIFP();
+    ColonyMousePolicyManager::Instance().Initialise();
 
     SelectionManager::CreateIFP();
     SelectionManager::Instance().Init();
@@ -139,8 +139,8 @@ void GameScenarioUpdater::Destroy()
     SelectionManager::Instance().Finalize();
     SelectionManager::Delete();
 
-    MousePolicyManager::Instance().Shutdown();
-    MousePolicyManager::Destroy();
+    ColonyMousePolicyManager::Instance().Shutdown();
+    ColonyMousePolicyManager::Destroy();
 
     Rendering::FinalCombinePass::Instance().Shutdown();
     Rendering::FinalCombinePass::Destroy();
@@ -207,7 +207,7 @@ void GameScenarioUpdater::UIUpdate()
 {
     {
         SCOPED_PROFILE(GameScenarioUpdater_UIUpdate_MousePolicies);
-        MousePolicyManager::Instance().Update();
+        ColonyMousePolicyManager::Instance().Update();
     }
     {
         SCOPED_PROFILE(GameScenarioUpdater_UIUpdate);

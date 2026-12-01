@@ -1,12 +1,13 @@
-﻿#pragma once
+#pragma once
 #include "Common/MousePolicy.h"
-#include "Common/Singleton.h"
 
 namespace ECSEngine
 {
-class MousePolicyManager : public Singleton<MousePolicyManager>
+class MousePolicyManager
 {
 public:
+    virtual ~MousePolicyManager() = default;
+
     void Initialise();
     void Shutdown();
 
@@ -26,8 +27,15 @@ public:
     const IMousePolicy* GetMousePolicy(const MousePolicyType::Type parType) const;
     IMousePolicy* GetMousePolicy(const MousePolicyType::Type parType);
 
+protected:
+    virtual void VirtualInitialise();
+    IMousePolicy* AddMousePolicy(std::unique_ptr<IMousePolicy> parPolicy);
+
 private:
     std::vector<std::unique_ptr<IMousePolicy>> FOrderedMousePolicies;
     std::map<MousePolicyType::Type, u32> FPolicyToIndex;
+#ifdef ENABLE_SECURITY_CHECKS
+    bool FVirtualInitialiseCalled = false;
+#endif
 };
 } // namespace ECSEngine
