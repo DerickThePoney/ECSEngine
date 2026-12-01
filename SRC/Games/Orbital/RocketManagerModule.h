@@ -73,6 +73,14 @@ enum class ESASMode : u8
     ANTINORMAL
 };
 
+struct ManeuverNode
+{
+    double FTimeToNode = 0.0;
+    double FTimeToBurn = 0.0;
+    vec3 FBurnCommand;
+    bool FbActive = false;
+};
+
 class RocketManagerModule : public Module
 {
     DECLARE_MODULE(RocketManagerModule);
