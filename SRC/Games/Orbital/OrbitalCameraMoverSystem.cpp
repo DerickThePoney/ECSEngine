@@ -220,10 +220,19 @@ void OrbitalCameraMoverSystem::UpdateMapMode()
     ModuleAccessor<PlanetGravityModule> planetAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<ApparenceModule> appearanceAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<RocketManagerModule> rocketAccessor(EEntityWorlds::STANDARD);
+    AssertRelease(rocketAccessor.size() <= 1);
+
+    EntityId gravityTarget;
+    if (rocketAccessor.size() > 0)
+        gravityTarget = (*rocketAccessor.begin()).CurrentGravityTarget();
 
     foreachitem(mapModule, mapAccessor)
     {
-        if (!mapModule.TargetedPlanet().Valid())
+        // Follow the body whose gravity the rocket is in, including a switch into a moon.
+        if (gravityTarget.Valid())
+            mapModule.SetTargetedPlanet(gravityTarget);
+        else if (!mapModule.TargetedPlanet().Valid())
         {
             if (planetAccessor.size() == 0)
                 return;
