@@ -279,6 +279,7 @@ void OrbitalScenarioUpdater::DebugRender()
         }
 
         FRocketUIController.DrawDebug(buffer, handle);
+        FRocketManeuverNodeSystem.DrawDebug(buffer, handle, FRocketTrajectoryDrawer.Polylines());
         FCameraMoverSystem.DrawDebug(buffer, handle);
         PlanetarySOIManager::Instance().DrawDebug(buffer, handle);
         if (OrbitalMousePolicyManager::HasInstance())
