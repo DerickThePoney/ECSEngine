@@ -178,7 +178,6 @@ struct SampleCursor
 {
     KeplerPropagatorState State;
     EntityId Parent;
-    EntityId RocketParent;
     dvec3 LegOrigin = dvec3(0.0);
     dvec3 WorldPos = dvec3(0.0);
     dvec3 WorldVel = dvec3(0.0);
@@ -333,17 +332,20 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
         }
     };
 
-    // A leg whose parent is orbiting, and is not the rocket's current parent, is also drawn around that parent as it is now.
+    // A moving parent is also drawn where it is now. The coast's first leg already starts there, so a leg origin that matches the current position stays a single line.
     auto StartCurrentFrameLine = [&]()
     {
         bCurrentFrameLine = false;
         const OrbitalPathFollowerModule* legFollower = followerAccessor[cursor.Parent];
-        if (cursor.Parent == cursor.RocketParent || legFollower == nullptr || !legFollower->Initialized())
+        if (legFollower == nullptr || !legFollower->Initialized())
             return;
 
         dvec3 parentNow;
         dvec3 parentVelocityNow;
         if (!predictor.Predict(cursor.Parent, 0.0, parentNow, parentVelocityNow))
+            return;
+
+        if (LengthSq(parentNow - cursor.LegOrigin) < 1.0)
             return;
 
         currentFrameOrigin = parentNow;
@@ -462,7 +464,6 @@ bool PredictCoastRelativeMotion(RocketManagerModule& rocket, double time, vec3& 
     SampleCursor cursor;
     cursor.State = state;
     cursor.Parent = parentId;
-    cursor.RocketParent = parentId;
     cursor.LegOrigin = parentPos;
     cursor.WorldPos = rocketPosD;
     cursor.WorldVel = rocketVelD;
@@ -568,7 +569,6 @@ void RocketTrajectoryDrawerSystem::Build()
     SampleCursor cursor;
     cursor.State = state;
     cursor.Parent = parentId;
-    cursor.RocketParent = parentId;
     cursor.LegOrigin = parentPos;
     cursor.WorldPos = rocketPosD;
     cursor.WorldVel = rocketVelD;
