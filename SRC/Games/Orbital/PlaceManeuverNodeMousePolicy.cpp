@@ -4,7 +4,10 @@
 
 #include "Common/CameraHelpers.h"
 #include "Common/CameraManager.h"
+#include "Common/GenericMessageIdentifiers.h"
+#include "Common/GenericMessageManager.h"
 #include "Common/InputManager.h"
+#include "PlaceManeuverNodeMessage.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RenderingCore/GLFWDisplayWindowHandler.h"
 #include "RocketTrajectoryDrawerSystem.h"
@@ -86,7 +89,14 @@ bool ProjectToScreen(const Camera& camera, float aspectRatio, const uvec2& windo
     return true;
 }
 
-bool FindPathHover(const Ray3D& ray, const Camera& camera, float aspectRatio, const uvec2& windowSize, const vec2& mouse, const std::vector<TrajectoryPolyline>& polylines, vec3& outPosition, double& outTime)
+bool FindPathHover(const Ray3D& ray,
+      const Camera& camera,
+      float aspectRatio,
+      const uvec2& windowSize,
+      const vec2& mouse,
+      const std::vector<TrajectoryPolyline>& polylines,
+      vec3& outPosition,
+      double& outTime)
 {
     const float maxPixelDistSq = PathHoverPixelRadius * PathHoverPixelRadius;
     float bestPixelDistSq = maxPixelDistSq;
@@ -160,8 +170,16 @@ void PlaceManeuverNodeMousePolicy::VirtualUpdate()
     }
 
     // 2- Draw ghost (debug to start with). Submitted from DrawDebug on the debug pass.
+    // TODO PROPER GHOST DRAWING PASS
 
     // 3- Evaluate input command and send message with necessary data for the rocket manager to consume
+    if (FPlaceNodeInputCommand.Evaluate())
+    {
+        PlaceManeuverNodeMessage* message = new PlaceManeuverNodeMessage();
+        message->FPathHoverTime = FPathHoverTime;
+
+        GenericMessageManager::Instance().PushMessage<GenericMessageId::PLACE_MANEUVER_NODE, PlaceManeuverNodeMessage>(message);
+    }
 }
 
 void PlaceManeuverNodeMousePolicy::DrawDebug(Rendering::DrawCommandBuffer* buffer, const Rendering::MaterialInstanceHandle& material) const

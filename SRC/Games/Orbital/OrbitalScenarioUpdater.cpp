@@ -284,6 +284,12 @@ void OrbitalScenarioUpdater::DebugRender()
         FRocketUIController.DrawDebug(buffer, handle);
         FCameraMoverSystem.DrawDebug(buffer, handle);
         PlanetarySOIManager::Instance().DrawDebug(buffer, handle);
+        if (OrbitalMousePolicyManager::HasInstance())
+        {
+            PlaceManeuverNodeMousePolicy* placeNode = OrbitalMousePolicyManager::Instance().GetMousePolicy<PlaceManeuverNodeMousePolicy>(MousePolicyType::PLACE_MANEUVER_NODE);
+            if (placeNode != nullptr)
+                placeNode->DrawDebug(buffer, handle);
+        }
 
         buffer->Submit();
         buffer->clear();
