@@ -13,6 +13,7 @@
 #include "RocketTrajectoryDrawerSystem.h"
 #include "RocketControllerSystem.h"
 #include "RocketDragSystem.h"
+#include "RocketManeuverNodeSystem.h"
 #include "RocketMassSystem.h"
 #include "RocketSASSystem.h"
 #include "RocketStagingSystem.h"
@@ -56,6 +57,7 @@ private:
     RocketDragSystem FRocketDragSystem;
     DebrisLifetimeSystem FDebrisLifetimeSystem;
     PlanetGravitySystem FPlanetGravitySystem;
+    RocketManeuverNodeSystem FRocketManeuverNodeSystem;
     RocketMassSystem FRocketMassSystem;
     RocketStagingSystem FRocketStagingSystem;
     PlanetOrbitalPathFollowingSystem FPlanetOrbitSystem;

@@ -11,8 +11,8 @@
 #include "ECSCore/AdjustableDebugParameters.h"
 #include "ECSCore/WorldManager.h"
 #include "ECSGameplay_Common/PhysicsJointSpawner.h"
-#include "Physics/PhysicsAPI.h"
 #include "OrbitalMousePolicyManager.h"
+#include "Physics/PhysicsAPI.h"
 #include "PlaceManeuverNodeMousePolicy.h"
 #include "PlanetarySOIManager.h"
 #include "Rendering/FinalCombinePass.h"
@@ -78,6 +78,7 @@ void OrbitalScenarioUpdater::Initialise()
     FRocketDragSystem.Init();
     FDebrisLifetimeSystem.Init();
     FPlanetGravitySystem.Init();
+    FRocketManeuverNodeSystem.Init();
     FRocketMassSystem.Init();
     FRocketStagingSystem.Init();
     FPlanetOrbitSystem.Init();
@@ -132,6 +133,7 @@ void OrbitalScenarioUpdater::Destroy()
         PhysicsJointSpawner::Delete();
     }
     FFloatingOriginSystem.Destroy();
+    FRocketManeuverNodeSystem.Destroy();
     FRocketMassSystem.Destroy();
     FRocketStagingSystem.Destroy();
     FRocketSASSystem.Destroy();
@@ -179,6 +181,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
 
     PlanetarySOIManager::Instance().Update();
     FScenario->Update();
+    FRocketManeuverNodeSystem.Update();
 
     // Before rails capture and before thrust, drag, and gravity.
     FDebrisLifetimeSystem.Update();
@@ -247,12 +250,6 @@ void OrbitalScenarioUpdater::GameplayUpdate()
 
 void OrbitalScenarioUpdater::UIUpdate()
 {
-    PlaceManeuverNodeMousePolicy* placeNode = OrbitalMousePolicyManager::Instance().GetMousePolicy<PlaceManeuverNodeMousePolicy>(MousePolicyType::PLACE_MANEUVER_NODE);
-    const bool bMapMode = FCameraMoverSystem.CameraMode() == ECameraMode::MAP_MODE;
-    if (placeNode != nullptr && bMapMode && !placeNode->IsActivated())
-        placeNode->Activate();
-    else if (placeNode != nullptr && !bMapMode && placeNode->IsActivated())
-        placeNode->Deactivate();
     OrbitalMousePolicyManager::Instance().Update();
 
     Rendering::ImGUI::SetImGuiContext(Rendering::RenderPassId::IMGUI_UI_PASS);
