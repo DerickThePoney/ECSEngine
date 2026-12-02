@@ -117,6 +117,45 @@ void RocketUIController::VirtualUpdate()
         ImGui::Text("Periapsis : %.3f", periapsisAltitude);
         ImGui::Text("Apoapsis : %.3f", (energy < 0) ? apoapsisAltitude : -1.f);
 
+        ImGui::SeparatorText("Maneuver node");
+        ManeuverNode& node = rocketManager.GetManeuverNode();
+        if (!node.Active())
+        {
+            ImGui::Text("No maneuver node");
+        }
+        else
+        {
+            ImGui::Text("Time to node : %.3f s", node.TimeToNode());
+            if (node.TimeToBurn() < 0.0)
+                ImGui::Text("Time to burn : burn now");
+            else
+                ImGui::Text("Time to burn : %.3f s", node.TimeToBurn());
+
+            const NozzleEngineModule* burnEngine = accessHelpers.GetModule<NozzleEngineModule>(rocketManager.ActiveEngine());
+            const float burnThrust = (burnEngine != nullptr) ? burnEngine->MaxThrust() : 0.f;
+            float burnMass = 0.f;
+            rocketManager.ComputeActiveTotalMass(accessHelpers.Accessor<RigidbodyModule>(), burnMass);
+            const float deltaV = Length(node.BurnCommand());
+            const float burnDuration = (burnMass > 0.f && burnThrust > 1.e-4f) ? deltaV * burnMass / burnThrust : 0.f;
+            ImGui::Text("Burn duration : %.3f s", burnDuration);
+
+            vec3 burnCommand = node.BurnCommand();
+            if (ImGui::DragFloat3("Burn command", &burnCommand.x, 1.f, 0.f, 0.f, "%.1f m/s"))
+            {
+                node.SetBurnCommand(burnCommand);
+                const double duration = (burnMass > 0.f && burnThrust > 1.e-4f) ? (double)Length(burnCommand) * (double)burnMass / (double)burnThrust : 0.0;
+                node.SetTimeToBurn(node.TimeToNode() - 0.5 * duration);
+            }
+
+            if (ImGui::Button("Clear node"))
+            {
+                node.SetActive(false);
+                node.SetBurnCommand(vec3(0.f));
+                node.SetTimeToNode(0.0);
+                node.SetTimeToBurn(0.0);
+            }
+        }
+
         FHasTransferBurn = false;
 
         ImGui::SeparatorText("Engine data");
