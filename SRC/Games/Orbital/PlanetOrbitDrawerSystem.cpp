@@ -27,6 +27,8 @@ void PlanetOrbitDrawerSystem::Submit() const
 
 void PlanetOrbitDrawerSystem::VirtualUpdate()
 {
+    SCOPED_PROFILE(PlanetOrbit_Update);
+
     ModuleSystem::VirtualUpdate();
 
     if (!FbVisible)

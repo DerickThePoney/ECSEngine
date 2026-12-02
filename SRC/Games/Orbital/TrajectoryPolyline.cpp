@@ -49,6 +49,8 @@ struct DashStrip
 // Walk the polyline in pixels and emit 12 px strokes separated by 8 px gaps. DrawLines has no dash, so each stroke is its own strip.
 void AppendDashedStrips(const TrajectoryPolyline& line, const Camera& camera, float aspectRatio, const uvec2& windowSize, std::vector<DashStrip>& strips)
 {
+    SCOPED_PROFILE(Trajectory_AppendDashes);
+
     const u32 count = (u32)line.FPoints.size();
     if (count < 2)
         return;
@@ -126,6 +128,8 @@ void AppendDashedStrips(const TrajectoryPolyline& line, const Camera& camera, fl
 
 void SubmitTrajectoryPolylines(const std::vector<TrajectoryPolyline>& polylines)
 {
+    SCOPED_PROFILE(SubmitTrajectoryPolylines);
+
     bool bAny = false;
     for (const TrajectoryPolyline& line : polylines)
     {
@@ -150,21 +154,39 @@ void SubmitTrajectoryPolylines(const std::vector<TrajectoryPolyline>& polylines)
     // Strips keep their points until Submit copies them. DrawLines only stores the pointer.
     std::vector<DashStrip> dashStrips;
     const bool bCanDash = windowSize.x > 0 && windowSize.y > 0;
-    for (const TrajectoryPolyline& line : polylines)
     {
-        if (line.FPoints.size() < 2)
-            continue;
-
-        if (line.FbDashed && bCanDash)
-            AppendDashedStrips(line, *camera, aspectRatio, windowSize, dashStrips);
-        else
+        SCOPED_PROFILE(Trajectory_DrawSolidLines);
+        for (const TrajectoryPolyline& line : polylines)
+        {
+            if (line.FPoints.size() < 2 || (line.FbDashed && bCanDash))
+                continue;
             buffer->DrawLines(material, line.FPoints.data(), (u32)line.FPoints.size(), line.FColor, line.FbClosed);
+        }
     }
 
-    for (const DashStrip& strip : dashStrips)
-        buffer->DrawLines(material, strip.FPoints.data(), (u32)strip.FPoints.size(), strip.FColor, false);
+    {
+        SCOPED_PROFILE(Trajectory_BuildDashStrips);
+        if (bCanDash)
+        {
+            for (const TrajectoryPolyline& line : polylines)
+            {
+                if (line.FPoints.size() < 2 || !line.FbDashed)
+                    continue;
+                AppendDashedStrips(line, *camera, aspectRatio, windowSize, dashStrips);
+            }
+        }
+    }
 
-    buffer->Submit();
+    {
+        SCOPED_PROFILE(Trajectory_DrawDashStrips);
+        for (const DashStrip& strip : dashStrips)
+            buffer->DrawLines(material, strip.FPoints.data(), (u32)strip.FPoints.size(), strip.FColor, false);
+    }
+
+    {
+        SCOPED_PROFILE(Trajectory_SubmitBuffer);
+        buffer->Submit();
+    }
     buffer->clear();
     Rendering::BGFXRenderingBackend::Instance().ReleaseCommandBuffer(buffer);
 }

@@ -261,6 +261,8 @@ bool AdvanceToTime(SampleCursor& cursor,
       float hyperbolaTimeCap,
       u32 sampleCount)
 {
+    SCOPED_PROFILE(Trajectory_AdvanceToTime);
+
     if (targetTime < cursor.Time)
         return false;
 
@@ -418,6 +420,8 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
 
 bool PredictCoastRelativeMotion(RocketManagerModule& rocket, double time, vec3& outRelativePosition, vec3& outRelativeVelocity)
 {
+    SCOPED_PROFILE(PredictCoastRelativeMotion);
+
     if (time < 0.0 || !RocketTrajectoryDrawConfig::HasInstance())
         return false;
 
@@ -514,6 +518,8 @@ void RocketTrajectoryDrawerSystem::VirtualUpdate()
 
 void RocketTrajectoryDrawerSystem::Build()
 {
+    SCOPED_PROFILE(RocketTrajectory_Build);
+
     FPolylines.clear();
     if (!RocketTrajectoryDrawConfig::HasInstance())
         return;
@@ -579,7 +585,10 @@ void RocketTrajectoryDrawerSystem::Build()
     cursor.bCloseLeg = state.FOrbitalEnergy < 0.0;
 
     // Burn-free coast. It stays the click target and is not cut where the node sits.
-    SampleTrajectory(FPolylines, cursor, predictor, gravityAccessor, followerAccessor, config, sampleCount, 0u, true, false);
+    {
+        SCOPED_PROFILE(RocketTrajectory_SampleCoast);
+        SampleTrajectory(FPolylines, cursor, predictor, gravityAccessor, followerAccessor, config, sampleCount, 0u, true, false);
+    }
 
     // Second propagator. Walk the same coast to the node, turn the prograde/normal/radial burn into a world delta-v, and sample that orbit.
     const ManeuverNode& node = rocket.GetManeuverNode();
@@ -618,6 +627,9 @@ void RocketTrajectoryDrawerSystem::Build()
     burnCursor.Leg = 0;
     burnCursor.bCloseLeg = burnCursor.State.FOrbitalEnergy < 0.0;
 
-    SampleTrajectory(FPolylines, burnCursor, predictor, gravityAccessor, followerAccessor, config, sampleCount, config.PostBurnColorPacked(), false, true);
+    {
+        SCOPED_PROFILE(RocketTrajectory_SamplePostBurn);
+        SampleTrajectory(FPolylines, burnCursor, predictor, gravityAccessor, followerAccessor, config, sampleCount, config.PostBurnColorPacked(), false, true);
+    }
 }
 } // namespace ECSEngine
