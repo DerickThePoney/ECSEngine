@@ -172,6 +172,246 @@ void PushLine(std::vector<TrajectoryPolyline>& lines, TrajectoryPolyline& line)
     if (line.FPoints.size() >= 2)
         lines.push_back(std::move(line));
 }
+
+// Propagated coast. WorldPos follows the moving parent. RelativePos stays parent-centered so a drawn leg keeps its starting origin.
+struct SampleCursor
+{
+    KeplerPropagatorState State;
+    EntityId Parent;
+    EntityId RocketParent;
+    dvec3 LegOrigin = dvec3(0.0);
+    dvec3 WorldPos = dvec3(0.0);
+    dvec3 WorldVel = dvec3(0.0);
+    dvec3 RelativePos = dvec3(0.0);
+    double Time = 0.0;
+    double LegEnd = 0.0;
+    u32 StepsLeft = 0;
+    u32 Leg = 0;
+    bool bCloseLeg = false;
+};
+
+bool IntegrateStep(SampleCursor& cursor, const BodyPredictor& predictor, double dt)
+{
+    dvec3 relativePos;
+    dvec3 relativeVel;
+    if (!KeplerPropagator::Advance(cursor.State, dt, relativePos, relativeVel))
+        return false;
+
+    cursor.Time += dt;
+    if (cursor.StepsLeft > 0)
+        cursor.StepsLeft--;
+
+    dvec3 stepParentPos;
+    dvec3 stepParentVel;
+    if (!predictor.Predict(cursor.Parent, cursor.Time, stepParentPos, stepParentVel))
+        return false;
+
+    cursor.RelativePos = relativePos;
+    cursor.WorldPos = stepParentPos + relativePos;
+    cursor.WorldVel = stepParentVel + relativeVel;
+    return true;
+}
+
+// Leave this sphere of influence, or enter a child, and recapture there. outSwitched is set when the new leg is ready.
+bool RecaptureIfNeeded(SampleCursor& cursor,
+      const BodyPredictor& predictor,
+      ModuleAccessor<PlanetGravityModule>& gravityAccessor,
+      float hyperbolaTimeCap,
+      u32 sampleCount,
+      bool& outSwitched)
+{
+    outSwitched = false;
+    const EntityId nextParent = predictor.NextParent(cursor.Parent, cursor.WorldPos, cursor.Time);
+    if (nextParent == cursor.Parent)
+        return true;
+
+    cursor.Leg++;
+    if (cursor.Leg >= MaxLegs)
+        return false;
+
+    dvec3 nextPos;
+    dvec3 nextVel;
+    if (!predictor.Predict(nextParent, cursor.Time, nextPos, nextVel))
+        return false;
+
+    const PlanetGravityModule* nextGravity = gravityAccessor[nextParent];
+    if (nextGravity == nullptr)
+        return false;
+
+    if (!KeplerPropagator::TryCapture(cursor.State, nextPos, nextVel, cursor.WorldPos, cursor.WorldVel, nextGravity->PlanetGravityConstant()))
+        return false;
+
+    const double duration = LegDuration(cursor.State, hyperbolaTimeCap);
+    if (duration <= 0.0)
+        return false;
+
+    cursor.Parent = nextParent;
+    cursor.LegOrigin = nextPos;
+    cursor.LegEnd = cursor.Time + duration;
+    cursor.StepsLeft = sampleCount;
+    cursor.bCloseLeg = cursor.State.FOrbitalEnergy < 0.0;
+    outSwitched = true;
+    return true;
+}
+
+// Walk `cursor` to `targetTime` on the same sample grid as the drawn coast, then take a short step so the state lands on that time.
+bool AdvanceToTime(SampleCursor& cursor,
+      double targetTime,
+      const BodyPredictor& predictor,
+      ModuleAccessor<PlanetGravityModule>& gravityAccessor,
+      float hyperbolaTimeCap,
+      u32 sampleCount)
+{
+    if (targetTime < cursor.Time)
+        return false;
+
+    while (cursor.Time < targetTime - 1e-8 && cursor.Leg < MaxLegs)
+    {
+        if (cursor.StepsLeft == 0)
+            return false;
+
+        double dt = (cursor.LegEnd - cursor.Time) / (double)cursor.StepsLeft;
+        if (dt <= 1e-8)
+            return false;
+
+        if (cursor.Time + dt > targetTime)
+            dt = targetTime - cursor.Time;
+
+        if (!IntegrateStep(cursor, predictor, dt))
+            return false;
+
+        bool bSwitched = false;
+        // A switch that does not fit in the leg budget still leaves a valid state when this step is the node itself.
+        if (!RecaptureIfNeeded(cursor, predictor, gravityAccessor, hyperbolaTimeCap, sampleCount, bSwitched))
+            return cursor.Time >= targetTime - 1e-6;
+        (void)bSwitched;
+    }
+
+    return cursor.Time >= targetTime - 1e-6;
+}
+
+// Sample forward from `cursor`. Leg colors draw the coast. A fixed color with bDashed draws the post-burn prediction.
+void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
+      SampleCursor cursor,
+      const BodyPredictor& predictor,
+      ModuleAccessor<PlanetGravityModule>& gravityAccessor,
+      ModuleAccessor<OrbitalPathFollowerModule>& followerAccessor,
+      const RocketTrajectoryDrawConfig& config,
+      u32 sampleCount,
+      u32 color,
+      bool bLegColors,
+      bool bDashed)
+{
+    auto LegColor = [&](u32 leg) -> u32
+    {
+        if (bLegColors)
+            return config.LegColorPacked(leg);
+        return color;
+    };
+
+    TrajectoryPolyline line;
+    line.FColor = LegColor(cursor.Leg);
+    line.FbClosed = false;
+    line.FbDashed = bDashed;
+    line.FPoints.push_back(ToVec3(cursor.WorldPos));
+    line.FTimes.push_back(cursor.Time);
+
+    TrajectoryPolyline currentFrameLine;
+    dvec3 currentFrameOrigin = dvec3(0.0);
+    bool bCurrentFrameLine = false;
+
+    auto FinishLeg = [&]()
+    {
+        const bool bClosed = line.FbClosed;
+        PushLine(lines, line);
+        if (bCurrentFrameLine)
+        {
+            currentFrameLine.FbClosed = bClosed;
+            currentFrameLine.FbDashed = bDashed;
+            PushLine(lines, currentFrameLine);
+            bCurrentFrameLine = false;
+        }
+    };
+
+    // A leg whose parent is orbiting, and is not the rocket's current parent, is also drawn around that parent as it is now.
+    auto StartCurrentFrameLine = [&]()
+    {
+        bCurrentFrameLine = false;
+        const OrbitalPathFollowerModule* legFollower = followerAccessor[cursor.Parent];
+        if (cursor.Parent == cursor.RocketParent || legFollower == nullptr || !legFollower->Initialized())
+            return;
+
+        dvec3 parentNow;
+        dvec3 parentVelocityNow;
+        if (!predictor.Predict(cursor.Parent, 0.0, parentNow, parentVelocityNow))
+            return;
+
+        currentFrameOrigin = parentNow;
+        currentFrameLine = TrajectoryPolyline{};
+        currentFrameLine.FColor = line.FColor;
+        currentFrameLine.FbClosed = false;
+        currentFrameLine.FbDashed = bDashed;
+        currentFrameLine.FPoints.push_back(ToVec3(parentNow + (cursor.WorldPos - cursor.LegOrigin)));
+        currentFrameLine.FTimes.push_back(cursor.Time);
+        bCurrentFrameLine = true;
+    };
+
+    StartCurrentFrameLine();
+
+    while (cursor.Leg < MaxLegs)
+    {
+        if (cursor.StepsLeft == 0)
+        {
+            line.FbClosed = cursor.bCloseLeg;
+            FinishLeg();
+            break;
+        }
+
+        const double dt = (cursor.LegEnd - cursor.Time) / (double)cursor.StepsLeft;
+        if (dt <= 1e-8)
+        {
+            line.FbClosed = cursor.bCloseLeg;
+            FinishLeg();
+            break;
+        }
+
+        if (!IntegrateStep(cursor, predictor, dt))
+        {
+            FinishLeg();
+            break;
+        }
+
+        line.FPoints.push_back(ToVec3(cursor.LegOrigin + cursor.RelativePos));
+        line.FTimes.push_back(cursor.Time);
+        if (bCurrentFrameLine)
+        {
+            currentFrameLine.FPoints.push_back(ToVec3(currentFrameOrigin + cursor.RelativePos));
+            currentFrameLine.FTimes.push_back(cursor.Time);
+        }
+
+        bool bSwitched = false;
+        if (!RecaptureIfNeeded(cursor, predictor, gravityAccessor, config.HyperbolaTimeCap(), sampleCount, bSwitched))
+        {
+            line.FbClosed = false;
+            FinishLeg();
+            break;
+        }
+
+        if (!bSwitched)
+            continue;
+
+        line.FbClosed = false;
+        FinishLeg();
+
+        line = TrajectoryPolyline{};
+        line.FColor = LegColor(cursor.Leg);
+        line.FbClosed = false;
+        line.FbDashed = bDashed;
+        line.FPoints.push_back(ToVec3(cursor.WorldPos));
+        line.FTimes.push_back(cursor.Time);
+        StartCurrentFrameLine();
+    }
+}
 } // namespace
 
 RocketTrajectoryDrawerSystem::RocketTrajectoryDrawerSystem()
@@ -254,131 +494,56 @@ void RocketTrajectoryDrawerSystem::Build()
     if (duration <= 0.0)
         return;
 
-    TrajectoryPolyline line;
-    line.FColor = config.LegColorPacked(0);
-    line.FbClosed = false;
-    line.FPoints.push_back(rocketPos);
-    line.FTimes.push_back(0.0);
+    SampleCursor cursor;
+    cursor.State = state;
+    cursor.Parent = parentId;
+    cursor.RocketParent = parentId;
+    cursor.LegOrigin = parentPos;
+    cursor.WorldPos = rocketPosD;
+    cursor.WorldVel = rocketVelD;
+    cursor.Time = 0.0;
+    cursor.LegEnd = duration;
+    cursor.StepsLeft = sampleCount;
+    cursor.Leg = 0;
+    cursor.bCloseLeg = state.FOrbitalEnergy < 0.0;
 
-    EntityId parent = parentId;
-    double time = 0.0;
-    double legEnd = duration;
-    u32 stepsLeft = sampleCount;
-    bool bCloseLeg = state.FOrbitalEnergy < 0.0;
-    u32 leg = 0;
-    dvec3 legOrigin = parentPos;
-    TrajectoryPolyline currentFrameLine;
-    dvec3 currentFrameOrigin;
-    bool bCurrentFrameLine = false;
+    // Burn-free coast. It stays the click target and is not cut where the node sits.
+    SampleTrajectory(FPolylines, cursor, predictor, gravityAccessor, followerAccessor, config, sampleCount, 0u, true, false);
 
-    auto FinishLeg = [&]()
-    {
-        PushLine(FPolylines, line);
-        if (bCurrentFrameLine)
-        {
-            currentFrameLine.FbClosed = line.FbClosed;
-            PushLine(FPolylines, currentFrameLine);
-            bCurrentFrameLine = false;
-        }
-    };
+    // Second propagator. Walk the same coast to the node, add the burn to the world velocity, and sample that orbit.
+    const ManeuverNode& node = rocket.GetManeuverNode();
+    if (!node.Active() || node.TimeToNode() < 0.0)
+        return;
 
-    while (leg < MaxLegs)
-    {
-        if (stepsLeft == 0)
-        {
-            line.FbClosed = bCloseLeg;
-            FinishLeg();
-            break;
-        }
+    SampleCursor burnCursor = cursor;
+    if (!AdvanceToTime(burnCursor, node.TimeToNode(), predictor, gravityAccessor, config.HyperbolaTimeCap(), sampleCount))
+        return;
 
-        const double dt = (legEnd - time) / (double)stepsLeft;
-        if (dt <= 1e-8)
-        {
-            line.FbClosed = bCloseLeg;
-            FinishLeg();
-            break;
-        }
+    const vec3 burn = node.BurnCommand();
+    burnCursor.WorldVel += dvec3((double)burn.x, (double)burn.y, (double)burn.z);
 
-        dvec3 relativePos;
-        dvec3 relativeVel;
-        if (!KeplerPropagator::Advance(state, dt, relativePos, relativeVel))
-        {
-            FinishLeg();
-            break;
-        }
+    dvec3 burnParentPos;
+    dvec3 burnParentVel;
+    if (!predictor.Predict(burnCursor.Parent, burnCursor.Time, burnParentPos, burnParentVel))
+        return;
 
-        time += dt;
-        stepsLeft--;
+    const PlanetGravityModule* burnGravity = gravityAccessor[burnCursor.Parent];
+    if (burnGravity == nullptr)
+        return;
 
-        dvec3 stepParentPos;
-        dvec3 stepParentVel;
-        if (!predictor.Predict(parent, time, stepParentPos, stepParentVel))
-        {
-            FinishLeg();
-            break;
-        }
+    if (!KeplerPropagator::TryCapture(burnCursor.State, burnParentPos, burnParentVel, burnCursor.WorldPos, burnCursor.WorldVel, burnGravity->PlanetGravityConstant()))
+        return;
 
-        const dvec3 worldPos = stepParentPos + relativePos;
-        const dvec3 worldVel = stepParentVel + relativeVel;
-        line.FPoints.push_back(ToVec3(legOrigin + relativePos));
-        line.FTimes.push_back(time);
-        if (bCurrentFrameLine)
-        {
-            currentFrameLine.FPoints.push_back(ToVec3(currentFrameOrigin + relativePos));
-            currentFrameLine.FTimes.push_back(time);
-        }
+    const double burnLeg = LegDuration(burnCursor.State, config.HyperbolaTimeCap());
+    if (burnLeg <= 0.0)
+        return;
 
-        const EntityId nextParent = predictor.NextParent(parent, worldPos, time);
-        if (nextParent == parent)
-            continue;
+    burnCursor.LegOrigin = burnParentPos;
+    burnCursor.LegEnd = burnCursor.Time + burnLeg;
+    burnCursor.StepsLeft = sampleCount;
+    burnCursor.Leg = 0;
+    burnCursor.bCloseLeg = burnCursor.State.FOrbitalEnergy < 0.0;
 
-        line.FbClosed = false;
-        FinishLeg();
-
-        leg++;
-        if (leg >= MaxLegs)
-            break;
-
-        dvec3 nextPos;
-        dvec3 nextVel;
-        if (!predictor.Predict(nextParent, time, nextPos, nextVel))
-            break;
-
-        const PlanetGravityModule* nextGravity = gravityAccessor[nextParent];
-        if (nextGravity == nullptr)
-            break;
-
-        if (!KeplerPropagator::TryCapture(state, nextPos, nextVel, worldPos, worldVel, nextGravity->PlanetGravityConstant()))
-            break;
-
-        duration = LegDuration(state, config.HyperbolaTimeCap());
-        if (duration <= 0.0)
-            break;
-
-        parent = nextParent;
-        legOrigin = nextPos;
-        legEnd = time + duration;
-        stepsLeft = sampleCount;
-        bCloseLeg = state.FOrbitalEnergy < 0.0;
-
-        line = TrajectoryPolyline{};
-        line.FColor = config.LegColorPacked(leg);
-        line.FPoints.push_back(ToVec3(worldPos));
-        line.FTimes.push_back(time);
-
-        const OrbitalPathFollowerModule* legFollower = followerAccessor[parent];
-        dvec3 parentNow;
-        dvec3 parentVelocityNow;
-        if (parent != parentId && legFollower != nullptr && legFollower->Initialized() && predictor.Predict(parent, 0.0, parentNow, parentVelocityNow))
-        {
-            currentFrameOrigin = parentNow;
-            currentFrameLine = TrajectoryPolyline{};
-            currentFrameLine.FColor = line.FColor;
-            currentFrameLine.FbClosed = false;
-            currentFrameLine.FPoints.push_back(ToVec3(parentNow + (worldPos - legOrigin)));
-            currentFrameLine.FTimes.push_back(time);
-            bCurrentFrameLine = true;
-        }
-    }
+    SampleTrajectory(FPolylines, burnCursor, predictor, gravityAccessor, followerAccessor, config, sampleCount, config.PostBurnColorPacked(), false, true);
 }
 } // namespace ECSEngine

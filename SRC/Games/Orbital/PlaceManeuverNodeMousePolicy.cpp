@@ -51,8 +51,8 @@ bool FindPathHover(const Ray3D& ray,
     for (const TrajectoryPolyline& line : polylines)
     {
         const u32 count = (u32)line.FPoints.size();
-        // Periapsis and apoapsis crosses are polylines with no sample times, so they are not a placeable path.
-        if (count < 2 || line.FTimes.size() != count)
+        // Periapsis and apoapsis crosses have no sample times. The dashed post-burn path is a preview, not a place to put the node.
+        if (count < 2 || line.FTimes.size() != count || line.FbDashed)
             continue;
 
         // A closed coast also tests the span from the last sample back to the first.

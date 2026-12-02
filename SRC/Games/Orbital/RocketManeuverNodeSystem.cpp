@@ -47,7 +47,8 @@ bool FindCoastPosition(const std::vector<TrajectoryPolyline>& polylines, double 
     for (const TrajectoryPolyline& line : polylines)
     {
         const u32 count = (u32)line.FPoints.size();
-        if (count < 2 || line.FTimes.size() != count)
+        // Dashed lines are the post-burn prediction. Their times restart at the node, so the marker stays on the solid coast.
+        if (count < 2 || line.FTimes.size() != count || line.FbDashed)
             continue;
 
         for (u32 index = 0; index + 1u < count; ++index)
