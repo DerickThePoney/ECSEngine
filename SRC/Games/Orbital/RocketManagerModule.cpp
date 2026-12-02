@@ -23,6 +23,22 @@ CEREAL_REGISTER_POLYMORPHIC_RELATION(ECSEngine::ModuleTemplate, ECSEngine::Rocke
 
 namespace ECSEngine
 {
+bool ManeuverBurnWorldDeltaV(const vec3& relativePosition, const vec3& relativeVelocity, const vec3& burnCommand, vec3& outDeltaV)
+{
+    if (LengthSq(burnCommand) < 1.e-4f || LengthSq(relativePosition) < 1.e-4f || LengthSq(relativeVelocity) < 1.e-4f)
+        return false;
+
+    const vec3 normal = Cross(relativePosition, relativeVelocity);
+    if (LengthSq(normal) < 1.e-4f)
+        return false;
+
+    const vec3 progradeDir = Normalize(relativeVelocity);
+    const vec3 normalDir = Normalize(normal);
+    const vec3 radialDir = Normalize(relativePosition);
+    outDeltaV = progradeDir * burnCommand.x + normalDir * burnCommand.y + radialDir * burnCommand.z;
+    return LengthSq(outDeltaV) >= 1.e-4f;
+}
+
 IMPLEMENT_MODULE_TEMPLATE(RocketManagerModule, RocketManagerModuleTemplate);
 
 Module* RocketManagerModuleTemplate::CreateInstance(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters) const

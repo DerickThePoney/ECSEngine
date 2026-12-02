@@ -4,6 +4,7 @@
 
 #include "Common/GenericMessageIdentifiers.h"
 #include "Common/GenericMessageManager.h"
+#include "Common/TimeManager.h"
 #include "ECSCore/ModuleAccessor.h"
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
@@ -12,6 +13,7 @@
 #include "RenderingCore/DrawCommands.h"
 #include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawConfig.h"
+#include "TimeWarpManager.h"
 
 namespace ECSEngine
 {
@@ -95,6 +97,19 @@ void RocketManeuverNodeSystem::VirtualUpdate()
         }
     };
     GenericMessageManager::Instance().ProcessMessages<GenericMessageId::PLACE_MANEUVER_NODE, PlaceManeuverNodeMessage>(placeNode);
+
+    const double DT = TimeManager::GameplayDeltaTime() * TimeWarpManager::Instance().CurrentTimeWarpMultiplier();
+    foreachitem(rocket, rocketManagerAccessor)
+    {
+        ManeuverNode& node = rocket.GetManeuverNode();
+        if (!node.Active())
+        {
+            continue;
+        }
+
+        node.SetTimeToBurn(node.TimeToBurn() - DT);
+        node.SetTimeToNode(node.TimeToNode() - DT);
+    }
 }
 
 void RocketManeuverNodeSystem::DrawDebug(Rendering::DrawCommandBuffer* buffer, const Rendering::MaterialInstanceHandle& material, const std::vector<TrajectoryPolyline>& polylines)

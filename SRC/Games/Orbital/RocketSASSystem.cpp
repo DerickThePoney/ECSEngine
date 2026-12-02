@@ -7,8 +7,10 @@
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
 #include "Physics/PhysicsAPI.h"
+#include "OrbitalPathFollowerModule.h"
 #include "PlanetGravityModule.h"
 #include "RocketManagerModule.h"
+#include "RocketTrajectoryDrawerSystem.h"
 
 namespace ECSEngine
 {
@@ -103,6 +105,25 @@ void ComputeSASTarget(RocketManagerModule& rocketManager, ModuleAccessor<Rigidbo
             return;
         TargetDirection = Invert(orbitNormal);
         break;
+    case ESASMode::MANEUVER_TARGET:
+    {
+        // BurnCommand is prograde, normal, and radial at the node. An inactive node, or a frame that cannot be built, keeps the previous target.
+        const ManeuverNode& node = rocketManager.GetManeuverNode();
+        if (!node.Active() || node.TimeToNode() < 0.0)
+            return;
+
+        vec3 relativePosition;
+        vec3 relativeVelocity;
+        if (!PredictCoastRelativeMotion(rocketManager, node.TimeToNode(), relativePosition, relativeVelocity))
+            return;
+
+        vec3 burnWorld;
+        if (!ManeuverBurnWorldDeltaV(relativePosition, relativeVelocity, node.BurnCommand(), burnWorld))
+            return;
+
+        TargetDirection = burnWorld;
+        break;
+    }
     default:
         return;
     }
@@ -122,6 +143,7 @@ RocketSASSystem::RocketSASSystem()
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<OrbitalPathFollowerModule>(EEntityWorlds::STANDARD);
 }
 
 void RocketSASSystem::VirtualUpdate()

@@ -414,6 +414,77 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
 }
 } // namespace
 
+bool PredictCoastRelativeMotion(RocketManagerModule& rocket, double time, vec3& outRelativePosition, vec3& outRelativeVelocity)
+{
+    if (time < 0.0 || !RocketTrajectoryDrawConfig::HasInstance())
+        return false;
+
+    const RocketTrajectoryDrawConfig& config = RocketTrajectoryDrawConfig::Instance();
+    const u32 sampleCount = config.SampleCount();
+    if (sampleCount < 2)
+        return false;
+
+    const EntityId parentId = rocket.CurrentGravityTarget();
+    if (!parentId.Valid())
+        return false;
+
+    ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlanetGravityModule> gravityAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<OrbitalPathFollowerModule> followerAccessor(EEntityWorlds::STANDARD);
+
+    vec3 rocketPos;
+    vec3 rocketVel;
+    if (!rocket.ComputeActiveCenterOfMass(rigidbodyAccessor, rocketPos, &rocketVel))
+        return false;
+
+    BodyPredictor predictor{ rigidbodyAccessor, followerAccessor };
+
+    dvec3 parentPos;
+    dvec3 parentVel;
+    if (!predictor.Predict(parentId, 0.0, parentPos, parentVel))
+        return false;
+
+    const PlanetGravityModule* gravity = gravityAccessor[parentId];
+    if (gravity == nullptr)
+        return false;
+
+    const dvec3 rocketPosD(rocketPos.x, rocketPos.y, rocketPos.z);
+    const dvec3 rocketVelD(rocketVel.x, rocketVel.y, rocketVel.z);
+
+    KeplerPropagatorState state;
+    if (!KeplerPropagator::TryCapture(state, parentPos, parentVel, rocketPosD, rocketVelD, gravity->PlanetGravityConstant()))
+        return false;
+
+    const double duration = LegDuration(state, config.HyperbolaTimeCap());
+    if (duration <= 0.0)
+        return false;
+
+    SampleCursor cursor;
+    cursor.State = state;
+    cursor.Parent = parentId;
+    cursor.RocketParent = parentId;
+    cursor.LegOrigin = parentPos;
+    cursor.WorldPos = rocketPosD;
+    cursor.WorldVel = rocketVelD;
+    cursor.Time = 0.0;
+    cursor.LegEnd = duration;
+    cursor.StepsLeft = sampleCount;
+    cursor.Leg = 0;
+    cursor.bCloseLeg = state.FOrbitalEnergy < 0.0;
+
+    if (!AdvanceToTime(cursor, time, predictor, gravityAccessor, config.HyperbolaTimeCap(), sampleCount))
+        return false;
+
+    dvec3 nodeParentPos;
+    dvec3 nodeParentVel;
+    if (!predictor.Predict(cursor.Parent, cursor.Time, nodeParentPos, nodeParentVel))
+        return false;
+
+    outRelativePosition = ToVec3(cursor.WorldPos - nodeParentPos);
+    outRelativeVelocity = ToVec3(cursor.WorldVel - nodeParentVel);
+    return true;
+}
+
 RocketTrajectoryDrawerSystem::RocketTrajectoryDrawerSystem()
 {
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
@@ -510,7 +581,7 @@ void RocketTrajectoryDrawerSystem::Build()
     // Burn-free coast. It stays the click target and is not cut where the node sits.
     SampleTrajectory(FPolylines, cursor, predictor, gravityAccessor, followerAccessor, config, sampleCount, 0u, true, false);
 
-    // Second propagator. Walk the same coast to the node, add the burn to the world velocity, and sample that orbit.
+    // Second propagator. Walk the same coast to the node, turn the prograde/normal/radial burn into a world delta-v, and sample that orbit.
     const ManeuverNode& node = rocket.GetManeuverNode();
     if (!node.Active() || node.TimeToNode() < 0.0)
         return;
@@ -519,13 +590,16 @@ void RocketTrajectoryDrawerSystem::Build()
     if (!AdvanceToTime(burnCursor, node.TimeToNode(), predictor, gravityAccessor, config.HyperbolaTimeCap(), sampleCount))
         return;
 
-    const vec3 burn = node.BurnCommand();
-    burnCursor.WorldVel += dvec3((double)burn.x, (double)burn.y, (double)burn.z);
-
     dvec3 burnParentPos;
     dvec3 burnParentVel;
     if (!predictor.Predict(burnCursor.Parent, burnCursor.Time, burnParentPos, burnParentVel))
         return;
+
+    vec3 burnWorld;
+    if (!ManeuverBurnWorldDeltaV(ToVec3(burnCursor.WorldPos - burnParentPos), ToVec3(burnCursor.WorldVel - burnParentVel), node.BurnCommand(), burnWorld))
+        return;
+
+    burnCursor.WorldVel += dvec3((double)burnWorld.x, (double)burnWorld.y, (double)burnWorld.z);
 
     const PlanetGravityModule* burnGravity = gravityAccessor[burnCursor.Parent];
     if (burnGravity == nullptr)

@@ -140,7 +140,7 @@ void RocketUIController::VirtualUpdate()
             ImGui::Text("Burn duration : %.3f s", burnDuration);
 
             vec3 burnCommand = node.BurnCommand();
-            if (ImGui::DragFloat3("Burn command", &burnCommand.x, 1.f, 0.f, 0.f, "%.1f m/s"))
+            if (ImGui::DragFloat3("Prograde, normal, radial", &burnCommand.x, 1.f, 0.f, 0.f, "%.1f m/s"))
             {
                 node.SetBurnCommand(burnCommand);
                 const double duration = (burnMass > 0.f && burnThrust > 1.e-4f) ? (double)Length(burnCommand) * (double)burnMass / (double)burnThrust : 0.0;
@@ -190,6 +190,8 @@ void RocketUIController::VirtualUpdate()
 
         int SASMode = (int)rocketManager.SASMode();
         ImGui::RadioButton("Stability", &SASMode, (int)ESASMode::STABILITY);
+        ImGui::SameLine();
+        ImGui::RadioButton("Target", &SASMode, (int)ESASMode::MANEUVER_TARGET);
         ImGui::SameLine();
         ImGui::RadioButton("Prograde", &SASMode, (int)ESASMode::PROGRADE);
         ImGui::SameLine();
