@@ -7,6 +7,7 @@
 #include "KeplerWarpCaptureSystem.h"
 #include "OrbitalCameraMoverSystem.h"
 #include "PhysicsFloatingOriginSystem.h"
+#include "PlanetaryBodySampleDataSystem.h"
 #include "PlanetGravitySystem.h"
 #include "PlanetOrbitDrawerSystem.h"
 #include "PlanetOrbitalPathFollowingSystem.h"
@@ -57,6 +58,7 @@ private:
     RocketSASSystem FRocketSASSystem;
     RocketDragSystem FRocketDragSystem;
     RocketFlightSampleDataSystem FRocketFlightSampleDataSystem;
+    PlanetaryBodySampleDataSystem FPlanetaryBodySampleDataSystem;
     DebrisLifetimeSystem FDebrisLifetimeSystem;
     PlanetGravitySystem FPlanetGravitySystem;
     RocketManeuverNodeSystem FRocketManeuverNodeSystem;

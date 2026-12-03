@@ -77,6 +77,7 @@ void OrbitalScenarioUpdater::Initialise()
     FRocketSASSystem.Init();
     FRocketDragSystem.Init();
     FRocketFlightSampleDataSystem.Init();
+    FPlanetaryBodySampleDataSystem.Init();
     FDebrisLifetimeSystem.Init();
     FPlanetGravitySystem.Init();
     FRocketManeuverNodeSystem.Init();
@@ -140,6 +141,7 @@ void OrbitalScenarioUpdater::Destroy()
     FRocketSASSystem.Destroy();
     FRocketDragSystem.Destroy();
     FRocketFlightSampleDataSystem.Destroy();
+    FPlanetaryBodySampleDataSystem.Destroy();
     FDebrisLifetimeSystem.Destroy();
     FRocketThrustSystem.Destroy();
     FRocketSteeringSystem.Destroy();
@@ -205,6 +207,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
         {
             double step = Min(RemainingDT, 1.0);
             FPlanetOrbitSystem.ExternalAdvanceBy(step);
+            FPlanetaryBodySampleDataSystem.Update();
             FKeplerWarpAdvanceSystem.ExternalAdvanceBy(step);
             FRocketFlightSampleDataSystem.CaptureKinematics();
             if (PlanetarySOIManager::Instance().Update())
@@ -231,6 +234,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
 
         FFloatingOriginSystem.Update();
         FPhysicsSystem.ExternalSyncTransformsFromPhysics();
+        FPlanetaryBodySampleDataSystem.Update();
         FRocketFlightSampleDataSystem.CapturePostPhysics();
     }
     else
@@ -240,6 +244,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
         FRocketStagingSystem.Update();
         FRocketMassSystem.Update();
         FPlanetOrbitSystem.Update();
+        FPlanetaryBodySampleDataSystem.Update();
         FRocketFlightSampleDataSystem.CapturePreForce();
         PlanetarySOIManager::Instance().Update();
         FRocketFlightSampleDataSystem.CapturePreForceOrbit();
