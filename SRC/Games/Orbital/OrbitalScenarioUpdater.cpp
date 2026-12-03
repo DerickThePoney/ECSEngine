@@ -76,6 +76,7 @@ void OrbitalScenarioUpdater::Initialise()
     FRocketThrustSystem.Init();
     FRocketSASSystem.Init();
     FRocketDragSystem.Init();
+    FRocketFlightSampleDataSystem.Init();
     FDebrisLifetimeSystem.Init();
     FPlanetGravitySystem.Init();
     FRocketManeuverNodeSystem.Init();
@@ -138,6 +139,7 @@ void OrbitalScenarioUpdater::Destroy()
     FRocketStagingSystem.Destroy();
     FRocketSASSystem.Destroy();
     FRocketDragSystem.Destroy();
+    FRocketFlightSampleDataSystem.Destroy();
     FDebrisLifetimeSystem.Destroy();
     FRocketThrustSystem.Destroy();
     FRocketSteeringSystem.Destroy();
@@ -179,17 +181,21 @@ void OrbitalScenarioUpdater::GameplayUpdate()
     if (!bIsWarping)
         FFloatingOriginSystem.Update();
 
-    PlanetarySOIManager::Instance().Update();
+    // At 1x the sphere-of-influence test runs after the pre-force sample, once the moon has moved.
+    if (bIsWarping)
+        PlanetarySOIManager::Instance().Update();
+
     FScenario->Update();
     FRocketManeuverNodeSystem.Update();
 
-    // Before rails capture and before thrust, drag, and gravity.
+    // Before rails capture and before thrust, drag, and gravity. A group staged this frame is sampled afterwards.
     FDebrisLifetimeSystem.Update();
 
     if (bIsWarping)
     {
         SCOPED_PROFILE(OrbitalScenarioUpdater::GameplayUpdate::TimeWarping);
         FKeplerWarpCaptureSystem.Update();
+        FRocketFlightSampleDataSystem.CapturePreForce();
 
         u32 WarpMultiplier = TimeWarpManager::Instance().CurrentTimeWarpMultiplier();
         double InitialRemainingDT = TimeManager::GameplayDeltaTime() * WarpMultiplier;
@@ -199,6 +205,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
             double step = Min(RemainingDT, 1.0);
             FPlanetOrbitSystem.ExternalAdvanceBy(step);
             FKeplerWarpAdvanceSystem.ExternalAdvanceBy(step);
+            FRocketFlightSampleDataSystem.CaptureKinematics();
             if (PlanetarySOIManager::Instance().Update())
             {
                 // parent changed, recapture
@@ -223,6 +230,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
 
         FFloatingOriginSystem.Update();
         FPhysicsSystem.ExternalSyncTransformsFromPhysics();
+        FRocketFlightSampleDataSystem.CapturePostPhysics();
     }
     else
     {
@@ -230,13 +238,17 @@ void OrbitalScenarioUpdater::GameplayUpdate()
         FKeplerWarpCaptureSystem.Update(); // exit edge clears FbActive
         FRocketStagingSystem.Update();
         FRocketMassSystem.Update();
+        FPlanetOrbitSystem.Update();
+        FRocketFlightSampleDataSystem.CapturePreForce();
+        PlanetarySOIManager::Instance().Update();
+        FRocketFlightSampleDataSystem.CapturePreForceOrbit();
         FRocketSteeringSystem.Update();
         FRocketThrustSystem.Update();
         FRocketSASSystem.Update();
         FRocketDragSystem.Update();
-        FPlanetOrbitSystem.Update();
         FPlanetGravitySystem.Update();
         FPhysicsSystem.Update();
+        FRocketFlightSampleDataSystem.CapturePostPhysics();
     }
 
     WorldManager::Instance().ProcessDestroyEntities();

@@ -412,29 +412,30 @@ template void RocketManagerModule::ComputePartOffsetAndClearRotationVelocity<Mod
 /********************************************************************************************/
 
 template<typename RigidbodyAccessor>
-bool RocketManagerModule::ComputeActiveCenterOfMass(const RigidbodyAccessor& Rigidbodies, vec3& OutPosition, vec3* OutVelocity) const
+bool RocketManagerModule::ComputeActiveCenterOfMass(const RigidbodyAccessor& Rigidbodies, vec3& OutPosition, vec3* OutVelocity, float* OutMass) const
 {
-    return ComputeCenterOfMassInGroup(Rigidbodies, FActive, OutPosition, OutVelocity);
+    return ComputeCenterOfMassInGroup(Rigidbodies, FActive, OutPosition, OutVelocity, OutMass);
 }
 
-template bool RocketManagerModule::ComputeActiveCenterOfMass<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, vec3&, vec3*) const;
-template bool RocketManagerModule::ComputeActiveCenterOfMass<ManualLockModuleAccessor<RigidbodyModule>>(const ManualLockModuleAccessor<RigidbodyModule>&, vec3&, vec3*) const;
+template bool RocketManagerModule::ComputeActiveCenterOfMass<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, vec3&, vec3*, float*) const;
+template bool RocketManagerModule::ComputeActiveCenterOfMass<ManualLockModuleAccessor<RigidbodyModule>>(const ManualLockModuleAccessor<RigidbodyModule>&, vec3&, vec3*, float*) const;
 
 template<typename RigidbodyAccessor>
-bool RocketManagerModule::ComputeCenterOfMassInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, vec3& OutPosition, vec3* OutVelocity) const
+bool RocketManagerModule::ComputeCenterOfMassInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, vec3& OutPosition, vec3* OutVelocity, float* OutMass) const
 {
     AssertRelease(DebrisIndex < FDebris.size());
-    return ComputeCenterOfMassInGroup(Rigidbodies, FDebris[DebrisIndex].FDebrisParts, OutPosition, OutVelocity);
+    return ComputeCenterOfMassInGroup(Rigidbodies, FDebris[DebrisIndex].FDebrisParts, OutPosition, OutVelocity, OutMass);
 }
 
-template bool RocketManagerModule::ComputeCenterOfMassInDebrisIndex<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, u32, vec3&, vec3*) const;
+template bool RocketManagerModule::ComputeCenterOfMassInDebrisIndex<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, u32, vec3&, vec3*, float*) const;
 template bool RocketManagerModule::ComputeCenterOfMassInDebrisIndex<ManualLockModuleAccessor<RigidbodyModule>>(const ManualLockModuleAccessor<RigidbodyModule>&,
       u32,
       vec3&,
-      vec3*) const;
+      vec3*,
+      float*) const;
 
 template<typename RigidbodyAccessor>
-bool RocketManagerModule::ComputeCenterOfMassInGroup(const RigidbodyAccessor& Rigidbodies, const RocketPartGroup& Group, vec3& OutPosition, vec3* OutVelocity) const
+bool RocketManagerModule::ComputeCenterOfMassInGroup(const RigidbodyAccessor& Rigidbodies, const RocketPartGroup& Group, vec3& OutPosition, vec3* OutVelocity, float* OutMass) const
 {
     vec3 weightedPosition{ 0.f };
     vec3 weightedVelocity{ 0.f };
@@ -482,14 +483,19 @@ bool RocketManagerModule::ComputeCenterOfMassInGroup(const RigidbodyAccessor& Ri
     {
         *OutVelocity = weightedVelocity * inverseTotalMass;
     }
+    if (OutMass != nullptr)
+    {
+        *OutMass = totalMass;
+    }
     return true;
 }
 
-template bool RocketManagerModule::ComputeCenterOfMassInGroup<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, const RocketPartGroup&, vec3&, vec3*) const;
+template bool RocketManagerModule::ComputeCenterOfMassInGroup<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, const RocketPartGroup&, vec3&, vec3*, float*) const;
 template bool RocketManagerModule::ComputeCenterOfMassInGroup<ManualLockModuleAccessor<RigidbodyModule>>(const ManualLockModuleAccessor<RigidbodyModule>&,
       const RocketPartGroup&,
       vec3&,
-      vec3*) const;
+      vec3*,
+      float*) const;
 
 /********************************************************************************************/
 /********************************************************************************************/
@@ -539,8 +545,22 @@ bool RocketManagerModule::ComputeActiveDirectionalInertia(const RigidbodyAccesso
     if (!ComputeActiveCenterOfMass(Rigidbodies, stackCom))
         return false;
 
-    const vec3 axis = Normalize(Axis);
     mat3 totalInertia;
+    if (!ComputeActiveInertiaTensor(Rigidbodies, stackCom, totalInertia))
+        return false;
+
+    const vec3 axis = Normalize(Axis);
+    OutInertia = Dot(axis, totalInertia * axis);
+    return OutInertia > 1.e-4f;
+}
+
+template<typename RigidbodyAccessor>
+bool RocketManagerModule::ComputeActiveInertiaTensor(const RigidbodyAccessor& Rigidbodies, const vec3& StackCom, mat3& OutInertia) const
+{
+    OutInertia = mat3();
+    if (FActive.FParts.empty())
+        return false;
+
     foreachitemconst(part, FActive.FParts)
     {
         const RigidbodyModule* rigidbody = Rigidbodies[part.FId];
@@ -552,16 +572,18 @@ bool RocketManagerModule::ComputeActiveDirectionalInertia(const RigidbodyAccesso
         if (!Physics::GetBodyMass(rigidbody->BodyHandle(), mass) || !Physics::GetBodyCenterOfMass(rigidbody->BodyHandle(), bodyCom) || !Physics::GetBodyInertiaWorld(rigidbody->BodyHandle(), bodyInertia))
             return false;
 
-        const vec3 r = bodyCom - stackCom;
+        const vec3 r = bodyCom - StackCom;
         const mat3 outer(r * r.x, r * r.y, r * r.z);
         mat3 shift = mat3::Identity() * Dot(r, r) - outer;
         shift *= mass;
-        totalInertia = totalInertia + bodyInertia + shift;
+        OutInertia = OutInertia + bodyInertia + shift;
     }
 
-    OutInertia = Dot(axis, totalInertia * axis);
-    return OutInertia > 1.e-4f;
+    return true;
 }
+
+template bool RocketManagerModule::ComputeActiveInertiaTensor<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, const vec3&, mat3&) const;
+template bool RocketManagerModule::ComputeActiveInertiaTensor<ManualLockModuleAccessor<RigidbodyModule>>(const ManualLockModuleAccessor<RigidbodyModule>&, const vec3&, mat3&) const;
 
 template bool RocketManagerModule::ComputeActiveDirectionalInertia<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, const vec3&, float&) const;
 template bool RocketManagerModule::ComputeActiveDirectionalInertia<ManualLockModuleAccessor<RigidbodyModule>>(const ManualLockModuleAccessor<RigidbodyModule>&, const vec3&, float&) const;

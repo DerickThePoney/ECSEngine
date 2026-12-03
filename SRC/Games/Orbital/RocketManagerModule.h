@@ -3,6 +3,7 @@
 #include "Common/MemoryView.h"
 #include "ECSCore/Module.h"
 #include "ECSCore/ModuleTemplate.h"
+#include "Math/Matrix.h"
 #include "Physics/JointsConfig.h"
 #include "Physics/PhysicsJointHandle.h"
 #include "RocketPartRuntime.h"
@@ -183,13 +184,17 @@ public:
     void ComputePartOffsetAndClearRotationVelocity(const RigidbodyAccessor& Rigidbodies, const vec3& CoMPosition, MemoryView<vec3>& parts) const;
 
     template<typename RigidbodyAccessor>
-    bool ComputeActiveCenterOfMass(const RigidbodyAccessor& Rigidbodies, vec3& OutPosition, vec3* OutVelocity = nullptr) const;
+    bool ComputeActiveCenterOfMass(const RigidbodyAccessor& Rigidbodies, vec3& OutPosition, vec3* OutVelocity = nullptr, float* OutMass = nullptr) const;
 
     template<typename RigidbodyAccessor>
-    bool ComputeCenterOfMassInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, vec3& OutPosition, vec3* OutVelocity = nullptr) const;
+    bool ComputeCenterOfMassInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, vec3& OutPosition, vec3* OutVelocity = nullptr, float* OutMass = nullptr) const;
 
     template<typename RigidbodyAccessor>
     bool ComputeActiveTotalMass(const RigidbodyAccessor& Rigidbodies, float& OutMass) const;
+
+    // World inertia of the active group about StackCom. The center of mass is the caller's.
+    template<typename RigidbodyAccessor>
+    bool ComputeActiveInertiaTensor(const RigidbodyAccessor& Rigidbodies, const vec3& StackCom, mat3& OutInertia) const;
 
     template<typename RigidbodyAccessor>
     bool ComputeActiveDirectionalInertia(const RigidbodyAccessor& Rigidbodies, const vec3& Axis, float& OutInertia) const;
@@ -214,7 +219,7 @@ public:
 
 private:
     template<typename RigidbodyAccessor>
-    bool ComputeCenterOfMassInGroup(const RigidbodyAccessor& Rigidbodies, const RocketPartGroup& Group, vec3& OutPosition, vec3* OutVelocity) const;
+    bool ComputeCenterOfMassInGroup(const RigidbodyAccessor& Rigidbodies, const RocketPartGroup& Group, vec3& OutPosition, vec3* OutVelocity, float* OutMass) const;
 
     template<typename RigidbodyAccessor>
     bool ComputeTotalMassInGroup(const RigidbodyAccessor& Rigidbodies, const RocketPartGroup& Group, float& OutMass) const;
