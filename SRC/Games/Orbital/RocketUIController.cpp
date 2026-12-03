@@ -17,6 +17,7 @@
 #include "PlanetGravityModule.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RocketCameraMoverModule.h"
+#include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 #include "TimeWarpManager.h"
 
@@ -24,7 +25,8 @@ namespace ECSEngine
 {
 namespace UI
 {
-using AccessHelpers = ScopedModuleAccessor<MC<RocketManagerModule, EEntityWorlds::STANDARD>,
+using AccessHelpers = ScopedModuleAccessor<      MC<RocketManagerModule, EEntityWorlds::STANDARD>,
+      MC<RocketFlightSampledDataModule, EEntityWorlds::STANDARD>,
       MC<RigidbodyModule, EEntityWorlds::STANDARD>,
       MC<PlanetGravityModule, EEntityWorlds::STANDARD>,
       MC<PlanetAtmosphereModule, EEntityWorlds::STANDARD>,
@@ -54,31 +56,27 @@ void RocketUIController::VirtualUpdate()
             continue;
         }
 
-        const PlanetGravityModule* planetModule = accessHelpers.GetModule<PlanetGravityModule>(rocketManager.CurrentGravityTarget());
-        const RigidbodyModule* planetRigidbodyModule = accessHelpers.GetModule<RigidbodyModule>(planetModule->UnitId());
-        vec3 PlanetPosition;
-        vec3 PlanetVelocity;
-        Physics::GetBodyCenterOfMass(planetRigidbodyModule->BodyHandle(), PlanetPosition);
-        Physics::GetBodyVelocity(planetRigidbodyModule->BodyHandle(), PlanetVelocity);
-
-        vec3 RocketPosition;
-        vec3 RocketVelocity;
-        const bool hasVesselCenterOfMass = rocketManager.ComputeActiveCenterOfMass(accessHelpers.Accessor<RigidbodyModule>(), RocketPosition, &RocketVelocity);
-        AssertRelease(hasVesselCenterOfMass);
-        if (!hasVesselCenterOfMass)
+        const RocketFlightSampledDataModule* sample = accessHelpers.GetModule<RocketFlightSampledDataModule>(rocketManager.UnitId());
+        AssertRelease(sample != nullptr);
+        const RocketFlightPhaseSample& phase = sample->PostPhysics();
+        if (!phase.FVessel.FbValid || !phase.FbParentPoseValid)
         {
             ImGui::Unindent();
             continue;
         }
 
-        RocketVelocity -= PlanetVelocity;
+        const PlanetGravityModule* planetModule = accessHelpers.GetModule<PlanetGravityModule>(phase.FParentId);
+        AssertRelease(planetModule != nullptr);
 
-        const vec3 PlanetToRocket = RocketPosition - PlanetPosition;
+        const vec3 RelativeVelocity = phase.FVessel.FVelocity - phase.FParentVelocity;
+        const vec3 PlanetToRocket = phase.FVessel.FPosition - phase.FParentPosition;
         const float LPlanetToRocket = Length(PlanetToRocket);
         const vec3 UpDirection = Normalize(PlanetToRocket);
-        const float Altitude = LPlanetToRocket - planetModule->PlanetRadius();
-        const float VerticalSpeed = Dot(RocketVelocity, UpDirection);
-        const float HorizontalSpeed = Length(RocketVelocity - VerticalSpeed * UpDirection);
+        const float Altitude = phase.FAltitude;
+        const float VerticalSpeed = Dot(RelativeVelocity, UpDirection);
+        const float HorizontalSpeed = Length(RelativeVelocity - VerticalSpeed * UpDirection);
+        const vec3 RocketPosition = phase.FVessel.FPosition;
+        const vec3 PlanetPosition = phase.FParentPosition;
 
         ImGui::SeparatorText("Altitude and speed data");
         ImGui::Text("Altitude : %.3f m", Altitude);
@@ -86,30 +84,42 @@ void RocketUIController::VirtualUpdate()
         ImGui::Text("Horizontal speed : %.3f m/s", HorizontalSpeed);
         ImGui::Text("Warp : %ux", TimeWarpManager::Instance().CurrentTimeWarpMultiplier());
 
-        const PlanetAtmosphereModule* atmosphereModule = accessHelpers.GetModule<PlanetAtmosphereModule>(rocketManager.CurrentGravityTarget());
-        const float rho = (atmosphereModule != nullptr) ? atmosphereModule->DensityAt(Max(0.f, Altitude)) : 0.f;
-        if (rho > 0.f)
+        if (phase.FDensity > 0.f)
         {
-            const float dynamicPressure = 0.5f * rho * LengthSq(RocketVelocity);
             ImGui::Text("In atmosphere");
-            ImGui::Text("Air density : %.5f kg/m3", rho);
-            ImGui::Text("Dynamic pressure : %.3f Pa", dynamicPressure);
+            ImGui::Text("Air density : %.5f kg/m3", phase.FDensity);
+            ImGui::Text("Dynamic pressure : %.3f Pa", phase.FDynamicPressure);
         }
         else
         {
             ImGui::Text("In space");
         }
 
-        const float rocketSpeedSq = LengthSq(RocketVelocity);
-        const float energy = 0.5f * rocketSpeedSq - planetModule->PlanetGravityConstant() / LPlanetToRocket; // ε
-        const vec3 h = Cross(PlanetToRocket, RocketVelocity); // specific angular momentum
-        const float hSq = Dot(h, h);
-        const float eccentricity = sqrtf(1.f + 2.f * energy * hSq / (planetModule->PlanetGravityConstant() * planetModule->PlanetGravityConstant()));
-        const float semiMajor = -planetModule->PlanetGravityConstant() / (2.f * energy); // a, negative on a hyperbola
-        const float periapsisRadius = semiMajor * (1.f - eccentricity);
-        const float periapsisAltitude = periapsisRadius - planetModule->PlanetRadius();
-
-        const float apoapsisAltitude = semiMajor * (1.f + eccentricity) - planetModule->PlanetRadius();
+        float energy = 0.f;
+        float eccentricity = 0.f;
+        float periapsisAltitude = 0.f;
+        float apoapsisAltitude = -1.f;
+        if (phase.FOrbit.FbActive)
+        {
+            energy = (float)phase.FOrbit.FOrbitalEnergy;
+            eccentricity = (float)phase.FOrbit.FEccentricity;
+            periapsisAltitude = (float)(phase.FOrbit.FSemiMajor * (1.0 - phase.FOrbit.FEccentricity)) - planetModule->PlanetRadius();
+            if (phase.FOrbit.FOrbitalEnergy < 0.0)
+                apoapsisAltitude = (float)(phase.FOrbit.FSemiMajor * (1.0 + phase.FOrbit.FEccentricity)) - planetModule->PlanetRadius();
+        }
+        else
+        {
+            const float rocketSpeedSq = LengthSq(RelativeVelocity);
+            const float mu = planetModule->PlanetGravityConstant();
+            energy = 0.5f * rocketSpeedSq - mu / LPlanetToRocket;
+            const vec3 h = Cross(PlanetToRocket, RelativeVelocity);
+            const float hSq = Dot(h, h);
+            eccentricity = sqrtf(1.f + 2.f * energy * hSq / (mu * mu));
+            const float semiMajor = -mu / (2.f * energy);
+            periapsisAltitude = semiMajor * (1.f - eccentricity) - planetModule->PlanetRadius();
+            if (energy < 0.f)
+                apoapsisAltitude = semiMajor * (1.f + eccentricity) - planetModule->PlanetRadius();
+        }
 
         ImGui::SeparatorText("Trajectory data");
         ImGui::Text("Energy : %.3f", energy);
@@ -131,10 +141,9 @@ void RocketUIController::VirtualUpdate()
             else
                 ImGui::Text("Time to burn : %.3f s", node.TimeToBurn());
 
-            const NozzleEngineModule* burnEngine = accessHelpers.GetModule<NozzleEngineModule>(rocketManager.ActiveEngine());
+            const NozzleEngineModule* burnEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngine);
             const float burnThrust = (burnEngine != nullptr) ? burnEngine->MaxThrust() : 0.f;
-            float burnMass = 0.f;
-            rocketManager.ComputeActiveTotalMass(accessHelpers.Accessor<RigidbodyModule>(), burnMass);
+            const float burnMass = phase.FVessel.FMass;
             const float deltaV = Length(node.BurnCommand());
             const float burnDuration = (burnMass > 0.f && burnThrust > 1.e-4f) ? deltaV * burnMass / burnThrust : 0.f;
             ImGui::Text("Burn duration : %.3f s", burnDuration);
@@ -164,20 +173,19 @@ void RocketUIController::VirtualUpdate()
         ImGui::SliderFloat("Rocket throttle", &CurrentThrottle, 0.f, 1.f);
         rocketManager.SetRocketThrottle(CurrentThrottle);
 
-        FuelTankModule* fuelTank = accessHelpers.GetModule<FuelTankModule>(rocketManager.ActiveEngineFuelTank());
+        FuelTankModule* fuelTank = accessHelpers.GetModule<FuelTankModule>(phase.FActiveEngineFuelTank);
         AssertRelease(fuelTank != nullptr);
         float RemainingFuelMass = fuelTank->CurrentRemainingFuelMass();
         ImGui::ProgressBar(RemainingFuelMass / fuelTank->GetMaxFuelMass(), vec2(-1.f, 0.f), std::format("Remaining fuel mass {}", RemainingFuelMass).c_str());
 
-        float Mass = 0.f;
-        rocketManager.ComputeActiveTotalMass(accessHelpers.Accessor<RigidbodyModule>(), Mass);
+        const float Mass = phase.FVessel.FMass;
 
         float Thrust = 0.f;
         rocketManager.ComputeActiveThrust(accessHelpers.Accessor<NozzleEngineModule>(), Thrust);
         const float Weight = Mass * Length(rocketManager.LastTurnGravity());
         const float TWR = (Weight > 1e-4f) ? Thrust / Weight : 0.f;
 
-        NozzleEngineModule* nozzleEngine = accessHelpers.GetModule<NozzleEngineModule>(rocketManager.ActiveEngine());
+        NozzleEngineModule* nozzleEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngine);
         AssertRelease(nozzleEngine != nullptr);
         const float RemainingDV = nozzleEngine->ISP() * 9.80665 * log(Mass / (Mass - RemainingFuelMass));
         ImGui::Text("Thrust to weight ratio: %.3f", TWR);

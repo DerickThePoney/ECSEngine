@@ -188,8 +188,9 @@ void OrbitalScenarioUpdater::GameplayUpdate()
     FScenario->Update();
     FRocketManeuverNodeSystem.Update();
 
-    // Before rails capture and before thrust, drag, and gravity. A group staged this frame is sampled afterwards.
-    FDebrisLifetimeSystem.Update();
+    // Warp drops every debris group before the rails step. At 1x the cull runs after the pre-force sample.
+    if (bIsWarping)
+        FDebrisLifetimeSystem.Update();
 
     if (bIsWarping)
     {
@@ -242,6 +243,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
         FRocketFlightSampleDataSystem.CapturePreForce();
         PlanetarySOIManager::Instance().Update();
         FRocketFlightSampleDataSystem.CapturePreForceOrbit();
+        FDebrisLifetimeSystem.Update();
         FRocketSteeringSystem.Update();
         FRocketThrustSystem.Update();
         FRocketSASSystem.Update();

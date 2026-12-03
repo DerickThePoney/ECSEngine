@@ -10,6 +10,7 @@
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
 #include "PlanetarySOIManager.h"
+#include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawConfig.h"
 
@@ -418,11 +419,11 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
 }
 } // namespace
 
-bool PredictCoastRelativeMotion(RocketManagerModule& rocket, double time, vec3& outRelativePosition, vec3& outRelativeVelocity)
+bool PredictCoastRelativeMotion(const RocketFlightPhaseSample& phase, double time, vec3& outRelativePosition, vec3& outRelativeVelocity)
 {
     SCOPED_PROFILE(PredictCoastRelativeMotion);
 
-    if (time < 0.0 || !RocketTrajectoryDrawConfig::HasInstance())
+    if (time < 0.0 || !phase.FVessel.FbValid || !phase.FbParentPoseValid || !phase.FOrbit.FbActive || !RocketTrajectoryDrawConfig::HasInstance())
         return false;
 
     const RocketTrajectoryDrawConfig& config = RocketTrajectoryDrawConfig::Instance();
@@ -430,36 +431,16 @@ bool PredictCoastRelativeMotion(RocketManagerModule& rocket, double time, vec3& 
     if (sampleCount < 2)
         return false;
 
-    const EntityId parentId = rocket.CurrentGravityTarget();
-    if (!parentId.Valid())
-        return false;
-
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> gravityAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<OrbitalPathFollowerModule> followerAccessor(EEntityWorlds::STANDARD);
 
-    vec3 rocketPos;
-    vec3 rocketVel;
-    if (!rocket.ComputeActiveCenterOfMass(rigidbodyAccessor, rocketPos, &rocketVel))
-        return false;
-
     BodyPredictor predictor{ rigidbodyAccessor, followerAccessor };
 
-    dvec3 parentPos;
-    dvec3 parentVel;
-    if (!predictor.Predict(parentId, 0.0, parentPos, parentVel))
-        return false;
-
-    const PlanetGravityModule* gravity = gravityAccessor[parentId];
-    if (gravity == nullptr)
-        return false;
-
-    const dvec3 rocketPosD(rocketPos.x, rocketPos.y, rocketPos.z);
-    const dvec3 rocketVelD(rocketVel.x, rocketVel.y, rocketVel.z);
-
-    KeplerPropagatorState state;
-    if (!KeplerPropagator::TryCapture(state, parentPos, parentVel, rocketPosD, rocketVelD, gravity->PlanetGravityConstant()))
-        return false;
+    const KeplerPropagatorState& state = phase.FOrbit;
+    const dvec3 parentPos(phase.FParentPosition.x, phase.FParentPosition.y, phase.FParentPosition.z);
+    const dvec3 rocketPosD(phase.FVessel.FPosition.x, phase.FVessel.FPosition.y, phase.FVessel.FPosition.z);
+    const dvec3 rocketVelD(phase.FVessel.FVelocity.x, phase.FVessel.FVelocity.y, phase.FVessel.FVelocity.z);
 
     const double duration = LegDuration(state, config.HyperbolaTimeCap());
     if (duration <= 0.0)
@@ -467,7 +448,7 @@ bool PredictCoastRelativeMotion(RocketManagerModule& rocket, double time, vec3& 
 
     SampleCursor cursor;
     cursor.State = state;
-    cursor.Parent = parentId;
+    cursor.Parent = phase.FParentId;
     cursor.LegOrigin = parentPos;
     cursor.WorldPos = rocketPosD;
     cursor.WorldVel = rocketVelD;
@@ -493,6 +474,7 @@ bool PredictCoastRelativeMotion(RocketManagerModule& rocket, double time, vec3& 
 RocketTrajectoryDrawerSystem::RocketTrajectoryDrawerSystem()
 {
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
     RegisterDependency<OrbitalPathFollowerModule>(EEntityWorlds::STANDARD);
@@ -530,6 +512,7 @@ void RocketTrajectoryDrawerSystem::Build()
         return;
 
     ModuleAccessor<RocketManagerModule> rocketAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<RocketFlightSampledDataModule> sampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> gravityAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<OrbitalPathFollowerModule> followerAccessor(EEntityWorlds::STANDARD);
@@ -539,32 +522,18 @@ void RocketTrajectoryDrawerSystem::Build()
         return;
 
     RocketManagerModule& rocket = *rocketAccessor.begin();
-    const EntityId parentId = rocket.CurrentGravityTarget();
-    if (!parentId.Valid())
-        return;
-
-    vec3 rocketPos;
-    vec3 rocketVel;
-    if (!rocket.ComputeActiveCenterOfMass(rigidbodyAccessor, rocketPos, &rocketVel))
+    const RocketFlightSampledDataModule* sample = sampleAccessor[rocket.UnitId()];
+    AssertRelease(sample != nullptr);
+    const RocketFlightPhaseSample& phase = sample->PostPhysics();
+    if (!phase.FVessel.FbValid || !phase.FbParentPoseValid || !phase.FOrbit.FbActive)
         return;
 
     BodyPredictor predictor{ rigidbodyAccessor, followerAccessor };
 
-    dvec3 parentPos;
-    dvec3 parentVel;
-    if (!predictor.Predict(parentId, 0.0, parentPos, parentVel))
-        return;
-
-    const PlanetGravityModule* gravity = gravityAccessor[parentId];
-    if (gravity == nullptr)
-        return;
-
-    const dvec3 rocketPosD(rocketPos.x, rocketPos.y, rocketPos.z);
-    const dvec3 rocketVelD(rocketVel.x, rocketVel.y, rocketVel.z);
-
-    KeplerPropagatorState state;
-    if (!KeplerPropagator::TryCapture(state, parentPos, parentVel, rocketPosD, rocketVelD, gravity->PlanetGravityConstant()))
-        return;
+    const KeplerPropagatorState& state = phase.FOrbit;
+    const dvec3 parentPos(phase.FParentPosition.x, phase.FParentPosition.y, phase.FParentPosition.z);
+    const dvec3 rocketPosD(phase.FVessel.FPosition.x, phase.FVessel.FPosition.y, phase.FVessel.FPosition.z);
+    const dvec3 rocketVelD(phase.FVessel.FVelocity.x, phase.FVessel.FVelocity.y, phase.FVessel.FVelocity.z);
 
     AddApsisMarkers(FPolylines, state, parentPos, config);
 
@@ -574,7 +543,7 @@ void RocketTrajectoryDrawerSystem::Build()
 
     SampleCursor cursor;
     cursor.State = state;
-    cursor.Parent = parentId;
+    cursor.Parent = phase.FParentId;
     cursor.LegOrigin = parentPos;
     cursor.WorldPos = rocketPosD;
     cursor.WorldVel = rocketVelD;

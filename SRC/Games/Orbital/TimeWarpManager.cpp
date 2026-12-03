@@ -11,6 +11,7 @@
 #include "Physics/PhysicsAPI.h"
 #include "PlanetAtmosphereModule.h"
 #include "PlanetGravityModule.h"
+#include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 
 #include <fstream>
@@ -92,6 +93,7 @@ void TimeWarpManager::SetTimeWarpIndex(const u32 Value)
 }
 
 using AccessHelpers = ScopedModuleAccessor<MC<RocketManagerModule, EEntityWorlds::STANDARD>,
+      MC<RocketFlightSampledDataModule, EEntityWorlds::STANDARD>,
       MC<RigidbodyModule, EEntityWorlds::STANDARD>,
       MC<PlanetGravityModule, EEntityWorlds::STANDARD>,
       MC<PlanetAtmosphereModule, EEntityWorlds::STANDARD>>;
@@ -111,8 +113,13 @@ void TimeWarpManager::ClampToAltitude()
     if (!rocket.CurrentGravityTarget().Valid())
         return;
 
+    const RocketFlightSampledDataModule* sample = accessHelpers.GetModule<RocketFlightSampledDataModule>(rocket.UnitId());
+    AssertRelease(sample != nullptr);
     vec3 comPosition;
-    rocket.ComputeActiveCenterOfMass(accessHelpers.Accessor<RigidbodyModule>(), comPosition);
+    if (sample->Current().FVessel.FbValid)
+        comPosition = sample->Current().FVessel.FPosition;
+    else if (!rocket.ComputeActiveCenterOfMass(accessHelpers.Accessor<RigidbodyModule>(), comPosition))
+        return;
 
     const PlanetGravityModule* const planetGravity = accessHelpers.GetModule<PlanetGravityModule>(rocket.CurrentGravityTarget());
     AssertRelease(planetGravity != nullptr);

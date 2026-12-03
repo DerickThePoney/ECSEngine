@@ -9,6 +9,7 @@
 #include "Physics/PhysicsAPI.h"
 #include "OrbitalPathFollowerModule.h"
 #include "PlanetGravityModule.h"
+#include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawerSystem.h"
 
@@ -41,37 +42,22 @@ quat OrientationAlignNose(const vec3& noseDirection, const quat& reference)
     return quat(axis, angle) * reference;
 }
 
-void ComputeSASTarget(RocketManagerModule& rocketManager, ModuleAccessor<RigidbodyModule>& rigidbodyAccessor, ModuleAccessor<PlanetGravityModule>& planetAccessor)
+void ComputeSASTarget(RocketManagerModule& rocketManager, const RocketFlightPhaseSample& phase)
 {
     if (rocketManager.SASMode() == ESASMode::STABILITY)
     {
         if (rocketManager.HasSASTarget())
             return;
 
-        const RigidbodyModule* rootBody = rigidbodyAccessor[rocketManager.RootId()];
-        quat target;
-        Physics::GetBodyOrientation(rootBody->BodyHandle(), target);
-        rocketManager.SetSASTarget(target);
+        rocketManager.SetSASTarget(phase.FRootOrientation);
         return;
     }
 
-    const RigidbodyModule* rootBody = rigidbodyAccessor[rocketManager.RootId()];
-    vec3 rocketPosition;
-    vec3 rocketVelocity;
-    rocketManager.ComputeActiveCenterOfMass(rigidbodyAccessor, rocketPosition, &rocketVelocity);
+    if (!phase.FVessel.FbValid || !phase.FbParentPoseValid)
+        return;
 
-    const PlanetGravityModule* planet = planetAccessor[rocketManager.CurrentGravityTarget()];
-    AssertRelease(planet != nullptr);
-    const RigidbodyModule* planetBody = rigidbodyAccessor[planet->UnitId()];
-    AssertRelease(planetBody != nullptr);
-
-    vec3 planetPosition;
-    vec3 planetVelocity;
-    Physics::GetBodyCenterOfMass(planetBody->BodyHandle(), planetPosition);
-    Physics::GetBodyVelocity(planetBody->BodyHandle(), planetVelocity);
-    rocketVelocity -= planetVelocity;
-
-    const vec3 radialOut = rocketPosition - planetPosition;
+    vec3 rocketVelocity = phase.FVessel.FVelocity - phase.FParentVelocity;
+    const vec3 radialOut = phase.FVessel.FPosition - phase.FParentPosition;
     const vec3 orbitNormal = Cross(radialOut, rocketVelocity);
     if (LengthSq(radialOut) < 1.e-4f)
         return;
@@ -114,7 +100,7 @@ void ComputeSASTarget(RocketManagerModule& rocketManager, ModuleAccessor<Rigidbo
 
         vec3 relativePosition;
         vec3 relativeVelocity;
-        if (!PredictCoastRelativeMotion(rocketManager, node.TimeToNode(), relativePosition, relativeVelocity))
+        if (!PredictCoastRelativeMotion(phase, node.TimeToNode(), relativePosition, relativeVelocity))
             return;
 
         vec3 burnWorld;
@@ -132,7 +118,7 @@ void ComputeSASTarget(RocketManagerModule& rocketManager, ModuleAccessor<Rigidbo
     if (rocketManager.HasSASTarget())
         reference = rocketManager.SASTarget();
     else
-        Physics::GetBodyOrientation(rootBody->BodyHandle(), reference);
+        reference = phase.FRootOrientation;
 
     rocketManager.SetSASTarget(OrientationAlignNose(TargetDirection, reference));
 }
@@ -141,6 +127,7 @@ void ComputeSASTarget(RocketManagerModule& rocketManager, ModuleAccessor<Rigidbo
 RocketSASSystem::RocketSASSystem()
 {
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
     RegisterDependency<OrbitalPathFollowerModule>(EEntityWorlds::STANDARD);
@@ -151,28 +138,31 @@ void RocketSASSystem::VirtualUpdate()
     ModuleSystem::VirtualUpdate();
 
     ModuleAccessor<RocketManagerModule> rocketManagerAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<RocketFlightSampledDataModule> sampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
-    ModuleAccessor<PlanetGravityModule> planetAccessor(EEntityWorlds::STANDARD);
 
     AssertRelease(rocketManagerAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
 
     foreachitem(rocketManager, rocketManagerAccessor)
     {
+        const RocketFlightSampledDataModule* sample = sampleAccessor[rocketManager.UnitId()];
+        AssertRelease(sample != nullptr);
+        const RocketFlightPhaseSample& phase = sample->PreForce();
+
         if (!rocketManager.SASActivated())
             continue;
 
         if (rocketManager.IsSteering())
             rocketManager.ClearSASTarget();
         else
-            SASHelpers::ComputeSASTarget(rocketManager, rigidbodyAccessor, planetAccessor);
+            SASHelpers::ComputeSASTarget(rocketManager, phase);
 
         if (!rocketManager.HasSASTarget())
             continue;
 
         // Steer towards target
         const RigidbodyModule* rootBody = rigidbodyAccessor[rocketManager.RootId()];
-        quat qCurrent;
-        Physics::GetBodyOrientation(rootBody->BodyHandle(), qCurrent);
+        const quat qCurrent = phase.FRootOrientation;
         quat qError = rocketManager.SASTarget() * Conjugate(qCurrent);
 
         if (qError.w < 0)
@@ -204,7 +194,11 @@ void RocketSASSystem::VirtualUpdate()
         vec3 torque = arriveGain * rateError;
         float stackInertia = 0.f;
         float rootInertia = 0.f;
-        if (LengthSq(rateError) > 1.e-8f && rocketManager.ComputeActiveDirectionalInertia(rigidbodyAccessor, rateError, stackInertia))
+        if (LengthSq(rateError) > 1.e-8f && phase.FbInertiaValid)
+        {
+            stackInertia = Dot(Normalize(rateError), phase.FInertiaWorld * Normalize(rateError));
+        }
+        if (stackInertia > 1.e-4f)
         {
             mat3 rootInertiaTensor;
             if (Physics::GetBodyInertiaWorld(rootBody->BodyHandle(), rootInertiaTensor))

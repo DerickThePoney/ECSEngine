@@ -81,6 +81,9 @@ void FillOrbit(RocketFlightPhaseSample& phase,
       ModuleAccessor<PlanetAtmosphereModule>& atmospheres)
 {
     phase.FParentId = rocket.CurrentGravityTarget();
+    phase.FParentPosition = vec3(0.f);
+    phase.FParentVelocity = vec3(0.f);
+    phase.FbParentPoseValid = false;
     phase.FAltitude = 0.f;
     phase.FDensity = 0.f;
     phase.FDynamicPressure = 0.f;
@@ -98,6 +101,10 @@ void FillOrbit(RocketFlightPhaseSample& phase,
     vec3 parentVelocity;
     if (!Physics::GetBodyCenterOfMass(parentBody->BodyHandle(), parentPosition) || !Physics::GetBodyVelocity(parentBody->BodyHandle(), parentVelocity))
         return;
+
+    phase.FParentPosition = parentPosition;
+    phase.FParentVelocity = parentVelocity;
+    phase.FbParentPoseValid = true;
 
     const vec3 offset = phase.FVessel.FPosition - parentPosition;
     phase.FAltitude = Length(offset) - gravity->PlanetRadius();
@@ -153,10 +160,14 @@ void RocketFlightSampleDataSystem::CapturePreForce()
         FillEngines(phase, rocket);
         FillInertia(phase, rocket, rigidbodies);
         phase.FParentId = EntityId();
+        phase.FParentPosition = vec3(0.f);
+        phase.FParentVelocity = vec3(0.f);
+        phase.FbParentPoseValid = false;
         phase.FAltitude = 0.f;
         phase.FDensity = 0.f;
         phase.FDynamicPressure = 0.f;
         phase.FOrbit = KeplerPropagatorState{ };
+        sample->UsePreForce();
     }
 
     UnlockControllers();
@@ -198,6 +209,7 @@ void RocketFlightSampleDataSystem::CaptureKinematics()
         RocketFlightSampledDataModule* sample = SampleModule(samples, rocket);
         FillVessel(sample->PreForce().FVessel, rocket, rigidbodies);
         FillDebris(*sample, rocket, rigidbodies);
+        sample->UsePreForce();
     }
 
     UnlockControllers();
@@ -229,6 +241,7 @@ void RocketFlightSampleDataSystem::CapturePostPhysics()
         postPhysics.FInertiaWorld = preForce.FInertiaWorld;
         postPhysics.FbInertiaValid = preForce.FbInertiaValid;
         FillOrbit(postPhysics, rocket, rigidbodies, gravities, atmospheres);
+        sample->UsePostPhysics();
     }
 
     UnlockControllers();

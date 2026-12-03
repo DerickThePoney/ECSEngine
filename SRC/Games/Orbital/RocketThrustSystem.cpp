@@ -9,6 +9,7 @@
 #include "FuelTankModule.h"
 #include "NozzleEngineModule.h"
 #include "Physics/PhysicsAPI.h"
+#include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 
 namespace ECSEngine
@@ -16,6 +17,7 @@ namespace ECSEngine
 RocketThrustSystem::RocketThrustSystem()
 {
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
     RegisterDependency<NozzleEngineModule>(EEntityWorlds::STANDARD);
     RegisterDependency<FuelTankModule>(EEntityWorlds::STANDARD);
@@ -26,6 +28,7 @@ void RocketThrustSystem::VirtualUpdate()
     ModuleSystem::VirtualUpdate();
 
     ModuleAccessor<RocketManagerModule> rocketManagerAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<RocketFlightSampledDataModule> sampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<NozzleEngineModule> nozzleEngineAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<FuelTankModule> bodyTankAccessor(EEntityWorlds::STANDARD);
@@ -34,11 +37,13 @@ void RocketThrustSystem::VirtualUpdate()
     const float DT = TimeManager::GameplayDeltaTime();
     foreachitemconst(rocketManager, rocketManagerAccessor)
     {
-        const EntityId EngineId = rocketManager.ActiveEngine();
+        const RocketFlightSampledDataModule* sample = sampleAccessor[rocketManager.UnitId()];
+        AssertRelease(sample != nullptr);
+        const EntityId EngineId = sample->PreForce().FActiveEngine;
         if (!EngineId.Valid())
             continue;
 
-        const EntityId FuelTankId = rocketManager.ActiveEngineFuelTank();
+        const EntityId FuelTankId = sample->PreForce().FActiveEngineFuelTank;
         FuelTankModule* fuelTankBody = bodyTankAccessor[FuelTankId];
         AssertRelease(fuelTankBody != nullptr);
 

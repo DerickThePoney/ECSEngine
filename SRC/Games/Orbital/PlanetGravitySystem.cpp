@@ -8,6 +8,7 @@
 #include "OrbitalPathFollowerModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
+#include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 
 namespace ECSEngine
@@ -24,17 +25,15 @@ vec3 ComputeGravityDueToPlanet(const vec3& pos, const vec3& planetPos, const flo
 
 bool ApplyGravityOnActiveGroup(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
       RocketManagerModule* rocket,
+      const RocketGroupSample& vessel,
       const vec3& planetPos,
       const vec3& planetSpeedGravityTerm,
       const float Mu)
 {
-    vec3 vesselPosition;
-    const bool hasVesselCenterOfMass = rocket->ComputeActiveCenterOfMass(rigidbodyAccessor, vesselPosition);
-    AssertRelease(hasVesselCenterOfMass);
-    if (!hasVesselCenterOfMass)
+    if (!vessel.FbValid)
         return false;
 
-    vec3 gravityAcceleration = ComputeGravityDueToPlanet(vesselPosition, planetPos, Mu);
+    vec3 gravityAcceleration = ComputeGravityDueToPlanet(vessel.FPosition, planetPos, Mu);
 
     // Hackos
     rocket->SetLastTurnGravity(gravityAcceleration);
@@ -48,19 +47,18 @@ bool ApplyGravityOnActiveGroup(ModuleAccessor<RigidbodyModule>& rigidbodyAccesso
 
 bool ApplyGravityOnDebris(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
       RocketManagerModule* rocket,
+      const std::vector<RocketGroupSample>& debris,
       const vec3& planetPos,
       const vec3& planetSpeedGravityTerm,
       const float Mu)
 {
+    AssertRelease(debris.size() == rocket->DebrisCount());
     forrange(i, 0, rocket->DebrisCount())
     {
-        vec3 debrisPos;
-        const bool hasVesselCenterOfMass = rocket->ComputeCenterOfMassInDebrisIndex(rigidbodyAccessor, i, debrisPos);
-        AssertRelease(hasVesselCenterOfMass);
-        if (!hasVesselCenterOfMass)
+        if (!debris[i].FbValid)
             continue;
 
-        vec3 gravityAcceleration = ComputeGravityDueToPlanet(debrisPos, planetPos, Mu) + planetSpeedGravityTerm;
+        vec3 gravityAcceleration = ComputeGravityDueToPlanet(debris[i].FPosition, planetPos, Mu) + planetSpeedGravityTerm;
 
         rocket->ApplyForceToAllBodiesInDebrisIndex(rigidbodyAccessor, i, gravityAcceleration, true);
     }
@@ -75,6 +73,7 @@ void PlanetGravitySystem::VirtualInit()
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<OrbitalPathFollowerModule>(EEntityWorlds::STANDARD);
 }
 
@@ -83,29 +82,23 @@ void PlanetGravitySystem::VirtualUpdate()
     ModuleSystem::VirtualUpdate();
 
     ModuleAccessor<RocketManagerModule> rocketManagerAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<RocketFlightSampledDataModule> sampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> planetGravityAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<OrbitalPathFollowerModule> orbitFollowerAccessor(EEntityWorlds::STANDARD);
 
     foreachitem(rocket, rocketManagerAccessor)
     {
-        const EntityId& CurrentTargetGravity = rocket.CurrentGravityTarget();
-        if (!CurrentTargetGravity.Valid())
+        const RocketFlightSampledDataModule* sample = sampleAccessor[rocket.UnitId()];
+        AssertRelease(sample != nullptr);
+        const RocketFlightPhaseSample& phase = sample->PreForce();
+        if (!phase.FbParentPoseValid)
             continue;
 
-        const PlanetGravityModule* planetGravity = planetGravityAccessor[CurrentTargetGravity];
+        const PlanetGravityModule* planetGravity = planetGravityAccessor[phase.FParentId];
         AssertRelease(planetGravity);
 
-        const RigidbodyModule* const planetRB = rigidbodyAccessor[CurrentTargetGravity];
-        AssertRelease(planetRB != nullptr);
-
-        vec3 planetPosition;
-        const bool hasPlanetCenter = Physics::GetBodyCenterOfMass(planetRB->BodyHandle(), planetPosition);
-        AssertRelease(hasPlanetCenter);
-        if (!hasPlanetCenter)
-            continue;
-
-        const OrbitalPathFollowerModule* const orbitFollowerModule = orbitFollowerAccessor[CurrentTargetGravity];
+        const OrbitalPathFollowerModule* const orbitFollowerModule = orbitFollowerAccessor[phase.FParentId];
         vec3 planetSpeedGravityTerm;
         if (orbitFollowerModule != nullptr)
         {
@@ -119,12 +112,12 @@ void PlanetGravitySystem::VirtualUpdate()
             const bool hasPlanetCenter = Physics::GetBodyCenterOfMass(parentPlanetRB->BodyHandle(), parentPlanetPosition);
             AssertRelease(hasPlanetCenter);
 
-            vec3 Offset = planetPosition - parentPlanetPosition;
+            vec3 Offset = phase.FParentPosition - parentPlanetPosition;
             planetSpeedGravityTerm -= float(orbitFollowerModule->MeanMotion() * orbitFollowerModule->MeanMotion()) * Offset;
         }
 
-        PlanetGravityHelpers::ApplyGravityOnActiveGroup(rigidbodyAccessor, &rocket, planetPosition, planetSpeedGravityTerm, planetGravity->PlanetGravityConstant());
-        PlanetGravityHelpers::ApplyGravityOnDebris(rigidbodyAccessor, &rocket, planetPosition, planetSpeedGravityTerm, planetGravity->PlanetGravityConstant());
+        PlanetGravityHelpers::ApplyGravityOnActiveGroup(rigidbodyAccessor, &rocket, phase.FVessel, phase.FParentPosition, planetSpeedGravityTerm, planetGravity->PlanetGravityConstant());
+        PlanetGravityHelpers::ApplyGravityOnDebris(rigidbodyAccessor, &rocket, sample->Debris(), phase.FParentPosition, planetSpeedGravityTerm, planetGravity->PlanetGravityConstant());
     }
 }
 } // namespace ECSEngine

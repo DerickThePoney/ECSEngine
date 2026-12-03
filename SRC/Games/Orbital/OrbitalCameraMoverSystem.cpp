@@ -19,6 +19,7 @@
 #include "RenderingCore/GFXRepresentationManager.h"
 #include "RenderingCore/GFXRepresentationProxy.h"
 #include "RocketCameraMoverModule.h"
+#include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 
 namespace ECSEngine
@@ -118,6 +119,7 @@ OrbitalCameraMoverSystem::OrbitalCameraMoverSystem()
     RegisterDependency<OrientationModule>(EEntityWorlds::CAMERA);
 
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<ApparenceModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
@@ -308,14 +310,15 @@ void OrbitalCameraMoverSystem::DrawDebug(Rendering::DrawCommandBuffer* buffer, c
     LockControllers();
 
     ModuleAccessor<RocketManagerModule> rocketManagerAccessor(EEntityWorlds::STANDARD);
-    ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<RocketFlightSampledDataModule> sampleAccessor(EEntityWorlds::STANDARD);
 
     foreachitem(rocket, rocketManagerAccessor)
     {
-        vec3 rocketPosition;
-        if (!rocket.ComputeActiveCenterOfMass(rigidbodyAccessor, rocketPosition))
+        const RocketFlightSampledDataModule* sample = sampleAccessor[rocket.UnitId()];
+        AssertRelease(sample != nullptr);
+        if (!sample->PostPhysics().FVessel.FbValid)
             continue;
-        buffer->DrawDebugSphere(material, rocketPosition, 200.f, 0xFFFFFFFFu);
+        buffer->DrawDebugSphere(material, sample->PostPhysics().FVessel.FPosition, 200.f, 0xFFFFFFFFu);
     }
 
     UnlockControllers();

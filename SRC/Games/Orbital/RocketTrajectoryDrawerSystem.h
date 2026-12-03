@@ -25,8 +25,9 @@ private:
     std::vector<TrajectoryPolyline> FPolylines;
 };
 
-class RocketManagerModule;
+struct RocketFlightPhaseSample;
 
 // Parent-relative position and velocity on the solid coast at `time`, including a sphere-of-influence change.
-bool PredictCoastRelativeMotion(RocketManagerModule& rocket, double time, vec3& outRelativePosition, vec3& outRelativeVelocity);
+// The coast starts from the phase's Kepler capture.
+bool PredictCoastRelativeMotion(const RocketFlightPhaseSample& phase, double time, vec3& outRelativePosition, vec3& outRelativeVelocity);
 } // namespace ECSEngine

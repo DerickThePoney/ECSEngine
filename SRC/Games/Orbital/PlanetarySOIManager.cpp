@@ -68,8 +68,10 @@ void PlanetarySOIManager::Initialize()
     FbInitialized = true;
 }
 
-using UpdateAccessHelpers =
-      ScopedModuleAccessor<MC<PlanetGravityModule, EEntityWorlds::STANDARD>, MC<RigidbodyModule, EEntityWorlds::STANDARD>, MC<RocketManagerModule, EEntityWorlds::STANDARD>>;
+using UpdateAccessHelpers = ScopedModuleAccessor<MC<PlanetGravityModule, EEntityWorlds::STANDARD>,
+      MC<RigidbodyModule, EEntityWorlds::STANDARD>,
+      MC<RocketManagerModule, EEntityWorlds::STANDARD>,
+      MC<RocketFlightSampledDataModule, EEntityWorlds::STANDARD>>;
 
 bool PlanetarySOIManager::Update()
 {
@@ -87,8 +89,13 @@ bool PlanetarySOIManager::Update()
         return false;
 
     RocketManagerModule& rocketManager = *accessHelpers.Accessor<RocketManagerModule>().begin();
+    const RocketFlightSampledDataModule* sample = accessHelpers.GetModule<RocketFlightSampledDataModule>(rocketManager.UnitId());
+    AssertRelease(sample != nullptr);
     vec3 RocketPosition;
-    rocketManager.ComputeActiveCenterOfMass(accessHelpers.Accessor<RigidbodyModule>(), RocketPosition);
+    if (sample->Current().FVessel.FbValid)
+        RocketPosition = sample->Current().FVessel.FPosition;
+    else if (!rocketManager.ComputeActiveCenterOfMass(accessHelpers.Accessor<RigidbodyModule>(), RocketPosition))
+        return false;
 
     EntityId RocketGravity = rocketManager.CurrentGravityTarget();
     if (!RocketGravity.Valid())

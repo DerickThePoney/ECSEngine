@@ -36,11 +36,21 @@ struct RocketFlightPhaseSample
     Physics::PhysicsJointHandle FActiveEngineJoint;
 
     EntityId FParentId;
+    vec3 FParentPosition;
+    vec3 FParentVelocity;
+    bool FbParentPoseValid = false;
+
     float FAltitude = 0.f;
     float FDensity = 0.f;
     float FDynamicPressure = 0.f;
 
     KeplerPropagatorState FOrbit;
+};
+
+enum class ERocketFlightSampleSlot : u8
+{
+    PreForce,
+    PostPhysics
 };
 
 class RocketFlightSampledDataModuleTemplate : public ModuleTemplate
@@ -78,6 +88,11 @@ public:
     const RocketFlightPhaseSample& PostPhysics() const { return FPostPhysics; }
     RocketFlightPhaseSample& PostPhysics() { return FPostPhysics; }
 
+    // The phase that matches the bodies right now. Pre-force captures and warp steps select the pre-force phase. The post-physics capture selects the other.
+    const RocketFlightPhaseSample& Current() const { return FSlot == ERocketFlightSampleSlot::PostPhysics ? FPostPhysics : FPreForce; }
+    void UsePreForce() { FSlot = ERocketFlightSampleSlot::PreForce; }
+    void UsePostPhysics() { FSlot = ERocketFlightSampleSlot::PostPhysics; }
+
     // Parallel to RocketManagerModule debris. Pre-force only. The post-physics phase does not carry debris.
     const std::vector<RocketGroupSample>& Debris() const { return FDebris; }
     std::vector<RocketGroupSample>& Debris() { return FDebris; }
@@ -86,6 +101,7 @@ private:
     RocketFlightPhaseSample FPreForce;
     RocketFlightPhaseSample FPostPhysics;
     std::vector<RocketGroupSample> FDebris;
+    ERocketFlightSampleSlot FSlot = ERocketFlightSampleSlot::PostPhysics;
 };
 
 } // namespace ECSEngine
