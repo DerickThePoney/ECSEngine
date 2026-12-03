@@ -46,6 +46,48 @@ struct DashStrip
     u32 FColor = 0;
 };
 
+// Liang-Barsky clip of a+t*(b-a), t in [0,1], against an inclusive screen rect.
+bool ClipScreenSegment(const vec2& a, const vec2& b, float minX, float minY, float maxX, float maxY, float& t0, float& t1)
+{
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    t0 = 0.f;
+    t1 = 1.f;
+
+    auto ClipEdge = [&](float p, float q) -> bool
+    {
+        if (std::fabs(p) <= 1e-8f)
+            return q >= 0.f;
+
+        const float t = q / p;
+        if (p < 0.f)
+        {
+            if (t > t1)
+                return false;
+            if (t > t0)
+                t0 = t;
+        }
+        else
+        {
+            if (t < t0)
+                return false;
+            if (t < t1)
+                t1 = t;
+        }
+        return true;
+    };
+
+    if (!ClipEdge(-dx, a.x - minX))
+        return false;
+    if (!ClipEdge(dx, maxX - a.x))
+        return false;
+    if (!ClipEdge(-dy, a.y - minY))
+        return false;
+    if (!ClipEdge(dy, maxY - a.y))
+        return false;
+    return t0 <= t1;
+}
+
 // Walk the polyline in pixels and emit 12 px strokes separated by 8 px gaps. DrawLines has no dash, so each stroke is its own strip.
 void AppendDashedStrips(const TrajectoryPolyline& line, const Camera& camera, float aspectRatio, const uvec2& windowSize, std::vector<DashStrip>& strips)
 {
@@ -72,6 +114,12 @@ void AppendDashedStrips(const TrajectoryPolyline& line, const Camera& camera, fl
         bBuilding = false;
     };
 
+    const float clipMargin = 1.f;
+    const float minX = -clipMargin;
+    const float minY = -clipMargin;
+    const float maxX = (float)windowSize.x + clipMargin;
+    const float maxY = (float)windowSize.y + clipMargin;
+
     for (u32 index = 0; index < segmentCount; ++index)
     {
         const vec3& a = line.FPoints[index];
@@ -89,13 +137,30 @@ void AppendDashedStrips(const TrajectoryPolyline& line, const Camera& camera, fl
         if (length < 1e-3f)
             continue;
 
+        float t0 = 0.f;
+        float t1 = 1.f;
+        const bool bVisible = ClipScreenSegment(screenA, screenB, minX, minY, maxX, maxY, t0, t1);
+        const float localStart = bVisible ? t0 * length : 0.f;
+        const float visibleLength = bVisible ? (t1 * length - localStart) : 0.f;
+        if (bBuilding && (localStart > 1e-3f || !bVisible))
+            Flush();
+
+        // Off-screen pixel length still advances the dash phase, in one step. Walking it 8 px at a time never reaches the window.
+        if (visibleLength < 1e-3f)
+        {
+            cursor = WrapPhase(cursor + length, period);
+            continue;
+        }
+
+        cursor = WrapPhase(cursor + localStart, period);
+
         float local = 0.f;
-        while (local < length)
+        while (local < visibleLength)
         {
             const float phase = WrapPhase(cursor, period);
             const bool bOn = phase < DashLengthPixels;
             const float untilBoundary = bOn ? (DashLengthPixels - phase) : (period - phase);
-            float step = length - local;
+            float step = visibleLength - local;
             if (untilBoundary < step)
                 step = untilBoundary;
             if (step <= 1e-4f)
@@ -103,8 +168,10 @@ void AppendDashedStrips(const TrajectoryPolyline& line, const Camera& camera, fl
 
             if (bOn)
             {
-                const float u0 = local / length;
-                const float u1 = (local + step) / length;
+                const float along0 = localStart + local;
+                const float along1 = along0 + step;
+                const float u0 = along0 / length;
+                const float u1 = along1 / length;
                 if (!bBuilding)
                 {
                     dash.FPoints.push_back(a + (b - a) * u0);
@@ -120,6 +187,10 @@ void AppendDashedStrips(const TrajectoryPolyline& line, const Camera& camera, fl
             local += step;
             cursor += step;
         }
+
+        if (bBuilding && (length - localStart - local) > 1e-3f)
+            Flush();
+        cursor = WrapPhase(cursor + (length - localStart - local), period);
     }
 
     Flush();
