@@ -9,6 +9,7 @@
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
 #include "RenderingCore/DrawCommands.h"
+#include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 
 namespace ECSEngine
@@ -48,21 +49,23 @@ void PlanetarySOIManager::Initialize()
         if (node.FbSOIInitialised)
             continue;
 
-        node.FbSOIInitialised = true;
         if (node.FParentPlanetId.Valid())
         {
             const PlanetGravityModule* ParentPlanetGravityModule = accessHelpers.GetModule<PlanetGravityModule>(node.FParentPlanetId);
-            AssertRelease(ParentPlanetGravityModule != nullptr);
-
             const PlanetGravityModule* ThisPlanetGravityModule = accessHelpers.GetModule<PlanetGravityModule>(node.FPlanetId);
-            AssertRelease(ThisPlanetGravityModule != nullptr);
-
             const OrbitalPathFollowerModule* ThisPlanetOrbitFollowerModule = accessHelpers.GetModule<OrbitalPathFollowerModule>(node.FPlanetId);
-            AssertRelease(ThisPlanetOrbitFollowerModule != nullptr);
+
+            // RegisterPlanet runs from the scene action in this frame. The entities are created
+            // by ProcessWithEntitiesCreation at the end of GameplayUpdate, so the first 1x
+            // sphere-of-influence pass only has ids.
+            if (ParentPlanetGravityModule == nullptr || ThisPlanetGravityModule == nullptr || ThisPlanetOrbitFollowerModule == nullptr)
+                return;
 
             node.FSOIRadius = ThisPlanetOrbitFollowerModule->OrbitRadius() *
                   pow((ThisPlanetGravityModule->PlanetGravityConstant() / ParentPlanetGravityModule->PlanetGravityConstant()), 2.f / 5.f);
         }
+
+        node.FbSOIInitialised = true;
     }
 
     FbInitialized = true;
