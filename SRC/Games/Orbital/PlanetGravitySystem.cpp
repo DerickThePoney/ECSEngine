@@ -8,6 +8,7 @@
 #include "OrbitalPathFollowerModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 
@@ -74,6 +75,7 @@ void PlanetGravitySystem::VirtualInit()
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlanetaryBodySampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<OrbitalPathFollowerModule>(EEntityWorlds::STANDARD);
 }
 
@@ -85,6 +87,7 @@ void PlanetGravitySystem::VirtualUpdate()
     ModuleAccessor<RocketFlightSampledDataModule> sampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> planetGravityAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlanetaryBodySampledDataModule> bodySampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<OrbitalPathFollowerModule> orbitFollowerAccessor(EEntityWorlds::STANDARD);
 
     foreachitem(rocket, rocketManagerAccessor)
@@ -105,12 +108,21 @@ void PlanetGravitySystem::VirtualUpdate()
             EntityId ParentPlanet = orbitFollowerModule->ParentObject();
             AssertRelease(ParentPlanet.Valid());
 
-            const RigidbodyModule* const parentPlanetRB = rigidbodyAccessor[ParentPlanet];
-            AssertRelease(parentPlanetRB != nullptr);
+            const PlanetaryBodySampledDataModule* parentPlanetSample = bodySampleAccessor[ParentPlanet];
+            AssertRelease(parentPlanetSample != nullptr);
 
             vec3 parentPlanetPosition;
-            const bool hasPlanetCenter = Physics::GetBodyCenterOfMass(parentPlanetRB->BodyHandle(), parentPlanetPosition);
-            AssertRelease(hasPlanetCenter);
+            if (parentPlanetSample->Sample().FbValid)
+            {
+                parentPlanetPosition = parentPlanetSample->Sample().FPosition;
+            }
+            else
+            {
+                const RigidbodyModule* const parentPlanetRB = rigidbodyAccessor[ParentPlanet];
+                AssertRelease(parentPlanetRB != nullptr);
+                const bool hasPlanetCenter = Physics::GetBodyCenterOfMass(parentPlanetRB->BodyHandle(), parentPlanetPosition);
+                AssertRelease(hasPlanetCenter);
+            }
 
             vec3 Offset = phase.FParentPosition - parentPlanetPosition;
             planetSpeedGravityTerm -= float(orbitFollowerModule->MeanMotion() * orbitFollowerModule->MeanMotion()) * Offset;

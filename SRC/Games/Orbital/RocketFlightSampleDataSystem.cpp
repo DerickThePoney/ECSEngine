@@ -9,6 +9,7 @@
 #include "Physics/PhysicsAPI.h"
 #include "PlanetAtmosphereModule.h"
 #include "PlanetGravityModule.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 
@@ -77,6 +78,7 @@ void FillInertia(RocketFlightPhaseSample& phase, RocketManagerModule& rocket, Mo
 void FillOrbit(RocketFlightPhaseSample& phase,
       RocketManagerModule& rocket,
       ModuleAccessor<RigidbodyModule>& rigidbodies,
+      ModuleAccessor<PlanetaryBodySampledDataModule>& bodySamples,
       ModuleAccessor<PlanetGravityModule>& gravities,
       ModuleAccessor<PlanetAtmosphereModule>& atmospheres)
 {
@@ -94,13 +96,23 @@ void FillOrbit(RocketFlightPhaseSample& phase,
 
     const PlanetGravityModule* gravity = gravities[phase.FParentId];
     AssertRelease(gravity != nullptr);
-    const RigidbodyModule* parentBody = rigidbodies[phase.FParentId];
-    AssertRelease(parentBody != nullptr);
 
     vec3 parentPosition;
     vec3 parentVelocity;
-    if (!Physics::GetBodyCenterOfMass(parentBody->BodyHandle(), parentPosition) || !Physics::GetBodyVelocity(parentBody->BodyHandle(), parentVelocity))
-        return;
+    const PlanetaryBodySampledDataModule* bodySample = bodySamples[phase.FParentId];
+    AssertRelease(bodySample != nullptr);
+    if (bodySample->Sample().FbValid)
+    {
+        parentPosition = bodySample->Sample().FPosition;
+        parentVelocity = bodySample->Sample().FVelocity;
+    }
+    else
+    {
+        const RigidbodyModule* parentBody = rigidbodies[phase.FParentId];
+        AssertRelease(parentBody != nullptr);
+        if (!Physics::GetBodyCenterOfMass(parentBody->BodyHandle(), parentPosition) || !Physics::GetBodyVelocity(parentBody->BodyHandle(), parentVelocity))
+            return;
+    }
 
     phase.FParentPosition = parentPosition;
     phase.FParentVelocity = parentVelocity;
@@ -136,6 +148,7 @@ RocketFlightSampleDataSystem::RocketFlightSampleDataSystem()
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlanetaryBodySampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetAtmosphereModule>(EEntityWorlds::STANDARD);
 }
@@ -181,6 +194,7 @@ void RocketFlightSampleDataSystem::CapturePreForceOrbit()
     ModuleAccessor<RocketManagerModule> rockets(EEntityWorlds::STANDARD);
     ModuleAccessor<RocketFlightSampledDataModule> samples(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodies(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlanetaryBodySampledDataModule> bodySamples(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> gravities(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetAtmosphereModule> atmospheres(EEntityWorlds::STANDARD);
 
@@ -188,7 +202,7 @@ void RocketFlightSampleDataSystem::CapturePreForceOrbit()
     foreachitem(rocket, rockets)
     {
         RocketFlightSampledDataModule* sample = SampleModule(samples, rocket);
-        FillOrbit(sample->PreForce(), rocket, rigidbodies, gravities, atmospheres);
+        FillOrbit(sample->PreForce(), rocket, rigidbodies, bodySamples, gravities, atmospheres);
     }
 
     UnlockControllers();
@@ -223,6 +237,7 @@ void RocketFlightSampleDataSystem::CapturePostPhysics()
     ModuleAccessor<RocketManagerModule> rockets(EEntityWorlds::STANDARD);
     ModuleAccessor<RocketFlightSampledDataModule> samples(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodies(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlanetaryBodySampledDataModule> bodySamples(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> gravities(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetAtmosphereModule> atmospheres(EEntityWorlds::STANDARD);
 
@@ -240,7 +255,7 @@ void RocketFlightSampleDataSystem::CapturePostPhysics()
         postPhysics.FActiveEngineJoint = preForce.FActiveEngineJoint;
         postPhysics.FInertiaWorld = preForce.FInertiaWorld;
         postPhysics.FbInertiaValid = preForce.FbInertiaValid;
-        FillOrbit(postPhysics, rocket, rigidbodies, gravities, atmospheres);
+        FillOrbit(postPhysics, rocket, rigidbodies, bodySamples, gravities, atmospheres);
         sample->UsePostPhysics();
     }
 

@@ -13,6 +13,7 @@
 #include "OrbitalMousePolicyManager.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "RenderingCore/Carrier.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RenderingCore/GFXRepresentation.h"
@@ -122,6 +123,7 @@ OrbitalCameraMoverSystem::OrbitalCameraMoverSystem()
     RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<ApparenceModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlanetaryBodySampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
 
     FMiddleMouseRotation.FMouseButton = MouseButtons::MOUSE_BUTTON_3;
@@ -221,6 +223,7 @@ void OrbitalCameraMoverSystem::UpdateMapMode()
 
     ModuleAccessor<PlanetGravityModule> planetAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<ApparenceModule> appearanceAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlanetaryBodySampledDataModule> bodySampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RocketManagerModule> rocketAccessor(EEntityWorlds::STANDARD);
     AssertRelease(rocketAccessor.size() <= 1);
@@ -245,9 +248,17 @@ void OrbitalCameraMoverSystem::UpdateMapMode()
         vec3 pivot;
         if (!CarrierPosition(appearanceAccessor[planetId], pivot))
         {
-            const RigidbodyModule* planetBody = rigidbodyAccessor[planetId];
-            AssertRelease(planetBody != nullptr);
-            Physics::GetBodyCenterOfMass(planetBody->BodyHandle(), pivot);
+            const PlanetaryBodySampledDataModule* planetSample = bodySampleAccessor[planetId];
+            if (planetSample != nullptr && planetSample->Sample().FbValid)
+            {
+                pivot = planetSample->Sample().FPosition;
+            }
+            else
+            {
+                const RigidbodyModule* planetBody = rigidbodyAccessor[planetId];
+                AssertRelease(planetBody != nullptr);
+                Physics::GetBodyCenterOfMass(planetBody->BodyHandle(), pivot);
+            }
         }
 
         const vec3 up(0.f, 1.f, 0.f);

@@ -8,6 +8,7 @@
 #include "OrbitalPathFollowerModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
@@ -73,6 +74,7 @@ void PlanetarySOIManager::Initialize()
 
 using UpdateAccessHelpers = ScopedModuleAccessor<MC<PlanetGravityModule, EEntityWorlds::STANDARD>,
       MC<RigidbodyModule, EEntityWorlds::STANDARD>,
+      MC<PlanetaryBodySampledDataModule, EEntityWorlds::STANDARD>,
       MC<RocketManagerModule, EEntityWorlds::STANDARD>,
       MC<RocketFlightSampledDataModule, EEntityWorlds::STANDARD>>;
 
@@ -121,11 +123,20 @@ bool PlanetarySOIManager::Update()
         if (targetNode.FParentPlanetId.Valid())
         {
             // Finite SOI, need to check that we're still in
-            RigidbodyModule* targetBody = accessHelpers.GetModule<RigidbodyModule>(CurrentTarget);
-            AssertRelease(targetBody != nullptr);
+            const PlanetaryBodySampledDataModule* targetSample = accessHelpers.GetModule<PlanetaryBodySampledDataModule>(CurrentTarget);
+            AssertRelease(targetSample != nullptr);
 
             vec3 TargetPosition;
-            Physics::GetBodyCenterOfMass(targetBody->BodyHandle(), TargetPosition);
+            if (targetSample->Sample().FbValid)
+            {
+                TargetPosition = targetSample->Sample().FPosition;
+            }
+            else
+            {
+                RigidbodyModule* targetBody = accessHelpers.GetModule<RigidbodyModule>(CurrentTarget);
+                AssertRelease(targetBody != nullptr);
+                Physics::GetBodyCenterOfMass(targetBody->BodyHandle(), TargetPosition);
+            }
 
             const float DistanceToTargetSq = LengthSq(RocketPosition - TargetPosition);
 
@@ -170,7 +181,7 @@ void PlanetarySOIManager::DrawDebug(Rendering::DrawCommandBuffer* buffer, const 
     if (!FbInitialized)
         return;
 
-    using DrawAccessHelpers = ScopedModuleAccessor<MC<RigidbodyModule, EEntityWorlds::STANDARD>>;
+    using DrawAccessHelpers = ScopedModuleAccessor<MC<RigidbodyModule, EEntityWorlds::STANDARD>, MC<PlanetaryBodySampledDataModule, EEntityWorlds::STANDARD>>;
     DrawAccessHelpers accessHelpers;
 
     foreachitem(node, FPlanetNodes)
@@ -178,13 +189,18 @@ void PlanetarySOIManager::DrawDebug(Rendering::DrawCommandBuffer* buffer, const 
         if (node.FSOIRadius <= 0.f)
             continue;
 
-        const RigidbodyModule* body = accessHelpers.GetModule<RigidbodyModule>(node.FPlanetId);
-        if (body == nullptr)
-            continue;
-
         vec3 centerOfMass;
-        if (!Physics::GetBodyCenterOfMass(body->BodyHandle(), centerOfMass))
-            continue;
+        const PlanetaryBodySampledDataModule* bodySample = accessHelpers.GetModule<PlanetaryBodySampledDataModule>(node.FPlanetId);
+        if (bodySample != nullptr && bodySample->Sample().FbValid)
+        {
+            centerOfMass = bodySample->Sample().FPosition;
+        }
+        else
+        {
+            const RigidbodyModule* body = accessHelpers.GetModule<RigidbodyModule>(node.FPlanetId);
+            if (body == nullptr || !Physics::GetBodyCenterOfMass(body->BodyHandle(), centerOfMass))
+                continue;
+        }
 
         buffer->DrawDebugSphere(material, centerOfMass, node.FSOIRadius, 0xFFFF8800u);
     }

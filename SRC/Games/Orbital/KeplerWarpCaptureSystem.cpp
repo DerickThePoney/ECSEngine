@@ -7,6 +7,7 @@
 #include "ECSGameplay_Common/RigidbodyModule.h"
 #include "KeplerWarpModule.h"
 #include "Physics/PhysicsAPI.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "PlanetGravityModule.h"
 #include "RocketManagerModule.h"
 #include "TimeWarpManager.h"
@@ -18,6 +19,7 @@ KeplerWarpCaptureSystem::KeplerWarpCaptureSystem()
 {
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlanetaryBodySampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<KeplerWarpModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
 }
@@ -46,6 +48,7 @@ void KeplerWarpCaptureSystem::VirtualUpdate()
     ModuleAccessor<RocketManagerModule> rocketAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<KeplerWarpModule> keplerWarpAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlanetaryBodySampledDataModule> bodySampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> planetGravityAccessor(EEntityWorlds::STANDARD);
 
     foreachitem(rocket, rocketAccessor)
@@ -73,15 +76,24 @@ void KeplerWarpCaptureSystem::VirtualUpdate()
         const PlanetGravityModule* const planetGravity = planetGravityAccessor[PlanetId];
         AssertRelease(planetGravity != nullptr);
 
-        const RigidbodyModule* const planetBody = rigidbodyAccessor[PlanetId];
-        AssertRelease(planetBody != nullptr);
+        const PlanetaryBodySampledDataModule* planetSample = bodySampleAccessor[PlanetId];
+        AssertRelease(planetSample != nullptr);
 
         vec3 comPlanetPos, comPlanetVel;
-        if (!Physics::GetBodyCenterOfMass(planetBody->BodyHandle(), comPlanetPos))
-            continue;
-
-        if (!Physics::GetBodyVelocity(planetBody->BodyHandle(), comPlanetVel))
-            continue;
+        if (planetSample->Sample().FbValid)
+        {
+            comPlanetPos = planetSample->Sample().FPosition;
+            comPlanetVel = planetSample->Sample().FVelocity;
+        }
+        else
+        {
+            const RigidbodyModule* const planetBody = rigidbodyAccessor[PlanetId];
+            AssertRelease(planetBody != nullptr);
+            if (!Physics::GetBodyCenterOfMass(planetBody->BodyHandle(), comPlanetPos))
+                continue;
+            if (!Physics::GetBodyVelocity(planetBody->BodyHandle(), comPlanetVel))
+                continue;
+        }
 
         const dvec3 comPlanetPosD(comPlanetPos.x, comPlanetPos.y, comPlanetPos.z);
         const dvec3 comPlanetVelD(comPlanetVel.x, comPlanetVel.y, comPlanetVel.z);

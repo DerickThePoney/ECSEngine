@@ -6,6 +6,7 @@
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
 #include "OrbitalPathFollowerModule.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlanetOrbitDrawConfig.h"
 
@@ -14,6 +15,7 @@ namespace ECSEngine
 PlanetOrbitDrawerSystem::PlanetOrbitDrawerSystem()
 {
     RegisterDependency<OrbitalPathFollowerModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlanetaryBodySampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
 }
 
@@ -114,6 +116,7 @@ void PlanetOrbitDrawerSystem::PlaceRings()
     }
 
     const u32 color = PlanetOrbitDrawConfig::Instance().RingColorPacked();
+    ModuleAccessor<PlanetaryBodySampledDataModule> bodySampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
 
     if (FOrbits.size() != FCachedRings.size())
@@ -122,13 +125,18 @@ void PlanetOrbitDrawerSystem::PlaceRings()
     for (u32 ringIndex = 0; ringIndex < FCachedRings.size(); ++ringIndex)
     {
         CachedRing& cached = FCachedRings[ringIndex];
-        const RigidbodyModule* parentBody = rigidbodyAccessor[cached.FParentId];
-        if (parentBody == nullptr)
-            continue;
-
         vec3 parentPosition;
-        if (!Physics::GetBodyPosition(parentBody->BodyHandle(), parentPosition))
-            continue;
+        const PlanetaryBodySampledDataModule* parentSample = bodySampleAccessor[cached.FParentId];
+        if (parentSample != nullptr && parentSample->Sample().FbValid)
+        {
+            parentPosition = parentSample->Sample().FPosition;
+        }
+        else
+        {
+            const RigidbodyModule* parentBody = rigidbodyAccessor[cached.FParentId];
+            if (parentBody == nullptr || !Physics::GetBodyPosition(parentBody->BodyHandle(), parentPosition))
+                continue;
+        }
 
         TrajectoryPolyline& orbit = FOrbits[ringIndex];
         if (cached.FbPlaced && cached.FParentPosition == parentPosition && cached.FColor == color && orbit.FPoints.size() == cached.FLocalPoints.size())

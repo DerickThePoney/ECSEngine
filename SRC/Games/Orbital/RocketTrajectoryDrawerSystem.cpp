@@ -9,6 +9,7 @@
 #include "OrbitalPathFollowerModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "PlanetarySOIManager.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
@@ -40,6 +41,7 @@ double LegDuration(const KeplerPropagatorState& state, float hyperbolaTimeCap)
 struct BodyPredictor
 {
     ModuleAccessor<RigidbodyModule>& FBodies;
+    ModuleAccessor<PlanetaryBodySampledDataModule>& FBodySamples;
     ModuleAccessor<OrbitalPathFollowerModule>& FFollowers;
 
     bool Predict(const EntityId& id, double dt, dvec3& outPos, dvec3& outVel, u32 depth = 0) const
@@ -65,16 +67,24 @@ struct BodyPredictor
             return true;
         }
 
-        const RigidbodyModule* body = FBodies[id];
-        if (body == nullptr)
-            return false;
-
         vec3 position;
         vec3 velocity;
-        if (!Physics::GetBodyCenterOfMass(body->BodyHandle(), position))
-            return false;
-        if (!Physics::GetBodyVelocity(body->BodyHandle(), velocity))
-            return false;
+        const PlanetaryBodySampledDataModule* bodySample = FBodySamples[id];
+        if (bodySample != nullptr && bodySample->Sample().FbValid)
+        {
+            position = bodySample->Sample().FPosition;
+            velocity = bodySample->Sample().FVelocity;
+        }
+        else
+        {
+            const RigidbodyModule* body = FBodies[id];
+            if (body == nullptr)
+                return false;
+            if (!Physics::GetBodyCenterOfMass(body->BodyHandle(), position))
+                return false;
+            if (!Physics::GetBodyVelocity(body->BodyHandle(), velocity))
+                return false;
+        }
 
         outPos = dvec3(position.x, position.y, position.z);
         outVel = dvec3(velocity.x, velocity.y, velocity.z);
@@ -432,10 +442,11 @@ bool PredictCoastRelativeMotion(const RocketFlightPhaseSample& phase, double tim
         return false;
 
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlanetaryBodySampledDataModule> bodySampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> gravityAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<OrbitalPathFollowerModule> followerAccessor(EEntityWorlds::STANDARD);
 
-    BodyPredictor predictor{ rigidbodyAccessor, followerAccessor };
+    BodyPredictor predictor{ rigidbodyAccessor, bodySampleAccessor, followerAccessor };
 
     const KeplerPropagatorState& state = phase.FOrbit;
     const dvec3 parentPos(phase.FParentPosition.x, phase.FParentPosition.y, phase.FParentPosition.z);
@@ -476,6 +487,7 @@ RocketTrajectoryDrawerSystem::RocketTrajectoryDrawerSystem()
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlanetaryBodySampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
     RegisterDependency<OrbitalPathFollowerModule>(EEntityWorlds::STANDARD);
 }
@@ -514,6 +526,7 @@ void RocketTrajectoryDrawerSystem::Build()
     ModuleAccessor<RocketManagerModule> rocketAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RocketFlightSampledDataModule> sampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlanetaryBodySampledDataModule> bodySampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> gravityAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<OrbitalPathFollowerModule> followerAccessor(EEntityWorlds::STANDARD);
 
@@ -528,7 +541,7 @@ void RocketTrajectoryDrawerSystem::Build()
     if (!phase.FVessel.FbValid || !phase.FbParentPoseValid || !phase.FOrbit.FbActive)
         return;
 
-    BodyPredictor predictor{ rigidbodyAccessor, followerAccessor };
+    BodyPredictor predictor{ rigidbodyAccessor, bodySampleAccessor, followerAccessor };
 
     const KeplerPropagatorState& state = phase.FOrbit;
     const dvec3 parentPos(phase.FParentPosition.x, phase.FParentPosition.y, phase.FParentPosition.z);

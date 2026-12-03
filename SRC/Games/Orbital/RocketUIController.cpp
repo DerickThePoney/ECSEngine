@@ -15,6 +15,7 @@
 #include "Physics/PhysicsEngineConfiguration.h"
 #include "PlanetAtmosphereModule.h"
 #include "PlanetGravityModule.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RocketCameraMoverModule.h"
 #include "RocketFlightSampledDataModule.h"
@@ -29,6 +30,7 @@ using AccessHelpers = ScopedModuleAccessor<      MC<RocketManagerModule, EEntity
       MC<RocketFlightSampledDataModule, EEntityWorlds::STANDARD>,
       MC<RigidbodyModule, EEntityWorlds::STANDARD>,
       MC<PlanetGravityModule, EEntityWorlds::STANDARD>,
+      MC<PlanetaryBodySampledDataModule, EEntityWorlds::STANDARD>,
       MC<PlanetAtmosphereModule, EEntityWorlds::STANDARD>,
       MC<FuelTankModule, EEntityWorlds::STANDARD>,
       MC<NozzleEngineModule, EEntityWorlds::STANDARD>,
@@ -236,13 +238,18 @@ void RocketUIController::VirtualUpdate()
                 if (transferRadius >= moonOrbitRadius)
                     continue;
 
-                const RigidbodyModule* moonBody = accessHelpers.GetModule<RigidbodyModule>(follower.UnitId());
-                if (moonBody == nullptr)
-                    continue;
-
                 vec3 moonPosition;
-                if (!Physics::GetBodyCenterOfMass(moonBody->BodyHandle(), moonPosition))
-                    continue;
+                const PlanetaryBodySampledDataModule* moonSample = accessHelpers.GetModule<PlanetaryBodySampledDataModule>(follower.UnitId());
+                if (moonSample != nullptr && moonSample->Sample().FbValid)
+                {
+                    moonPosition = moonSample->Sample().FPosition;
+                }
+                else
+                {
+                    const RigidbodyModule* moonBody = accessHelpers.GetModule<RigidbodyModule>(follower.UnitId());
+                    if (moonBody == nullptr || !Physics::GetBodyCenterOfMass(moonBody->BodyHandle(), moonPosition))
+                        continue;
+                }
 
                 vec3 moonOffset = moonPosition - PlanetPosition;
                 moonOffset.y = 0.f;
