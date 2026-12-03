@@ -38,6 +38,10 @@ bool RayPolygonClosestIntersection2D(const Ray2D& parRay,
       u32& outClosestEdgeIndex);
 bool RayPlaneIntersection3D(const Ray3D& parRay, const Plane& parPlane, float& outIntersection);
 
+// Closest points between a ray (t >= 0) and a segment (t in [0, 1]).
+// outSegmentT is 0 at Start and 1 at End. Returns the squared distance.
+float ClosestRaySegment(const Ray3D& parRay, const Segment3D& parSegment, float& outSegmentT, vec3& outOnSegment);
+
 bool PointInTriangle2D(const Triangle2D& parTriangle, const vec2 parPoint, const bool parStrictlyInside = false);
 bool PointInPolygon2D(const Polygon2D& parPolygon, const vec2 parPoint, const bool parStrictlyInside = false);
 bool FrustumSphereIntersect(const Frustum& parFrustum, const vec4& parSphere);

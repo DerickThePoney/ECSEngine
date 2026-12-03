@@ -4,7 +4,7 @@
 
 #include "BuildingCostManager.h"
 #include "GameplayRulesManager.h"
-#include "MousePolicyManager.h"
+#include "ColonyMousePolicyManager.h"
 #include "PlaceBuildingMousePolicy.h"
 #include "RenderingCore/GLFWDisplayWindowHandler.h"
 #include "UICore/RMLUIManager.h"
@@ -99,7 +99,7 @@ void BuildMenuController::SetIsPlacingBuilding(const u32 parBuildingIndex)
 
     auto& costRule = buildCostDesc[parBuildingIndex];
 
-    PlaceBuildingMousePolicy* mousePolicy = MousePolicyManager::Instance().GetMousePolicy<PlaceBuildingMousePolicy>(MousePolicyType::PLACE_BUILDING);
+    PlaceBuildingMousePolicy* mousePolicy = ColonyMousePolicyManager::Instance().GetMousePolicy<PlaceBuildingMousePolicy>(MousePolicyType::PLACE_BUILDING);
     if (mousePolicy->IsActivated())
         mousePolicy->Deactivate();
     mousePolicy->SetupMousePolicy(costRule.BuildingTemplateName());
