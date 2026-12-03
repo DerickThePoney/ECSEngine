@@ -18,6 +18,7 @@
 #include "PlanetGravityModule.h"
 #include "PlanetOrbitDrawConfig.h"
 #include "RocketCameraMoverModule.h"
+#include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawConfig.h"
 
@@ -49,6 +50,7 @@ bool OrbitalLoader::VirtualInitialise()
     world->AddController<FuelTankModule>();
     world->AddController<OrbitalPathFollowerModule>();
     world->AddController<KeplerWarpModule>();
+    world->AddController<RocketFlightSampledDataModule>();
 
     world = WorldManager::Instance().GetWorldIFP(EEntityWorlds::CAMERA);
     AssertRelease(world != nullptr);
