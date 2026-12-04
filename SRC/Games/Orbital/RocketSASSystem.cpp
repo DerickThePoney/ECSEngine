@@ -43,7 +43,7 @@ quat OrientationAlignNose(const vec3& noseDirection, const quat& reference)
     return quat(axis, angle) * reference;
 }
 
-void ComputeSASTarget(RocketManagerModule& rocketManager, const RocketFlightPhaseSample& phase)
+void ComputeSASTarget(RocketManagerModule& rocketManager, const RocketFlightPhaseSample& phase, const RocketTrajectoryDrawerSystem* drawer)
 {
     if (rocketManager.SASMode() == ESASMode::STABILITY)
     {
@@ -101,12 +101,29 @@ void ComputeSASTarget(RocketManagerModule& rocketManager, const RocketFlightPhas
 
         vec3 relativePosition;
         vec3 relativeVelocity;
-        if (!PredictCoastRelativeMotion(phase, node.TimeToNode(), relativePosition, relativeVelocity))
-            return;
+        bool bHaveCoast = false;
+        // The drawer builds after this update, so a hit is the coast from the previous frame.
+        if (drawer != nullptr && drawer->BuiltOnPreviousFrame())
+        {
+            vec3 coastPosition;
+            vec3 coastVelocity;
+            vec3 legOrigin;
+            if (FindCoastPosition(drawer->Polylines(), node.TimeToNode(), coastPosition, &coastVelocity, nullptr, &legOrigin))
+            {
+                relativePosition = coastPosition - legOrigin;
+                relativeVelocity = coastVelocity;
+                bHaveCoast = true;
+            }
+        }
 
         vec3 burnWorld;
-        if (!ManeuverBurnWorldDeltaV(relativePosition, relativeVelocity, node.BurnCommand(), burnWorld))
-            return;
+        if (!bHaveCoast || !ManeuverBurnWorldDeltaV(relativePosition, relativeVelocity, node.BurnCommand(), burnWorld))
+        {
+            if (!PredictCoastRelativeMotion(phase, node.TimeToNode(), relativePosition, relativeVelocity))
+                return;
+            if (!ManeuverBurnWorldDeltaV(relativePosition, relativeVelocity, node.BurnCommand(), burnWorld))
+                return;
+        }
 
         TargetDirection = burnWorld;
         break;
@@ -157,7 +174,7 @@ void RocketSASSystem::VirtualUpdate()
         if (rocketManager.IsSteering())
             rocketManager.ClearSASTarget();
         else
-            SASHelpers::ComputeSASTarget(rocketManager, phase);
+            SASHelpers::ComputeSASTarget(rocketManager, phase, FTrajectoryDrawer);
 
         if (!rocketManager.HasSASTarget())
             continue;

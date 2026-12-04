@@ -101,6 +101,7 @@ void OrbitalScenarioUpdater::Initialise()
     PlaceManeuverNodeMousePolicy* placeNode = OrbitalMousePolicyManager::Instance().GetMousePolicy<PlaceManeuverNodeMousePolicy>(MousePolicyType::PLACE_MANEUVER_NODE);
     if (placeNode != nullptr)
         placeNode->SetTrajectoryDrawer(&FRocketTrajectoryDrawer);
+    FRocketSASSystem.SetTrajectoryDrawer(&FRocketTrajectoryDrawer);
 
     FRocketUIController.Init();
 
@@ -329,10 +330,11 @@ void OrbitalScenarioUpdater::Render()
     const bool bShowTrajectories = FCameraMoverSystem.CameraMode() == ECameraMode::MAP_MODE || drawTrajectories;
     FPlanetOrbitDrawer.SetVisible(bShowTrajectories);
     FRocketTrajectoryDrawer.SetVisible(bShowTrajectories);
+    // Always update so a hidden drawer drops the coast. Otherwise last frame's map polyline would keep steering SAS.
+    FRocketTrajectoryDrawer.Update();
     if (bShowTrajectories)
     {
         FPlanetOrbitDrawer.Update();
-        FRocketTrajectoryDrawer.Update();
         FPlanetOrbitDrawer.Submit();
         FRocketTrajectoryDrawer.Submit();
     }

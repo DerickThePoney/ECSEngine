@@ -12,6 +12,7 @@
 #include "PlaceManeuverNodeMessage.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RocketManagerModule.h"
+#include "RocketTrajectoryDrawerSystem.h"
 #include "RocketTrajectoryDrawConfig.h"
 #include "TimeWarpManager.h"
 
@@ -39,36 +40,6 @@ void ComputeTimeToBurn(RocketManagerModule& rocket, const ModuleAccessor<Rigidbo
     node.SetTimeToBurn(node.TimeToNode() - 0.5 * burnDuration);
 }
 
-// Position on the sampled coast at `time`. Periapsis and apoapsis crosses have no sample times, so they are skipped.
-// The coast is stored before its current-frame copy, so the first span that contains `time` is the path itself.
-bool FindCoastPosition(const std::vector<TrajectoryPolyline>& polylines, double time, vec3& outPosition)
-{
-    if (time < 0.0)
-        return false;
-
-    for (const TrajectoryPolyline& line : polylines)
-    {
-        const u32 count = (u32)line.FPoints.size();
-        // Dashed lines are the post-burn prediction. Their times restart at the node, so the marker stays on the solid coast.
-        if (count < 2 || line.FTimes.size() != count || line.FbDashed)
-            continue;
-
-        for (u32 index = 0; index + 1u < count; ++index)
-        {
-            const double startTime = line.FTimes[index];
-            const double endTime = line.FTimes[index + 1u];
-            if (time < startTime || time > endTime)
-                continue;
-
-            const double span = endTime - startTime;
-            const float blend = (span <= 1e-8) ? 0.f : (float)((time - startTime) / span);
-            outPosition = line.FPoints[index] * (1.f - blend) + line.FPoints[index + 1u] * blend;
-            return true;
-        }
-    }
-
-    return false;
-}
 } // namespace
 
 RocketManeuverNodeSystem::RocketManeuverNodeSystem()

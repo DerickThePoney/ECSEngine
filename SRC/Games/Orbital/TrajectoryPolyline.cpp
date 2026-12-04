@@ -2,8 +2,6 @@
 
 #include "TrajectoryPolyline.h"
 
-#include <cmath>
-
 #include "Common/CameraManager.h"
 #include "RenderingCore/BGFXRenderingBackend.h"
 #include "RenderingCore/DrawCommands.h"
@@ -109,7 +107,7 @@ void AppendDashedStrips(const TrajectoryPolyline& line, const Camera& camera, fl
     {
         if (dash.FPoints.size() >= 2)
             strips.push_back(std::move(dash));
-        dash = DashStrip{};
+        dash = DashStrip{ };
         dash.FColor = line.FColor;
         bBuilding = false;
     };

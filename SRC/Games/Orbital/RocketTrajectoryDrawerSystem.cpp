@@ -2,6 +2,7 @@
 
 #include "RocketTrajectoryDrawerSystem.h"
 
+#include "Common/TimeManager.h"
 #include "ECSCore/ModuleAccessor.h"
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
@@ -325,6 +326,8 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
     line.FColor = LegColor(cursor.Leg);
     line.FbClosed = false;
     line.FbDashed = bDashed;
+    line.FParentId = cursor.Parent;
+    line.FLegOrigin = ToVec3(cursor.LegOrigin);
     line.FPoints.push_back(ToVec3(cursor.WorldPos));
     line.FTimes.push_back(cursor.Time);
 
@@ -366,6 +369,8 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
         currentFrameLine.FColor = line.FColor;
         currentFrameLine.FbClosed = false;
         currentFrameLine.FbDashed = bDashed;
+        currentFrameLine.FParentId = cursor.Parent;
+        currentFrameLine.FLegOrigin = ToVec3(currentFrameOrigin);
         currentFrameLine.FPoints.push_back(ToVec3(parentNow + (cursor.WorldPos - cursor.LegOrigin)));
         currentFrameLine.FTimes.push_back(cursor.Time);
         bCurrentFrameLine = true;
@@ -422,12 +427,56 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
         line.FColor = LegColor(cursor.Leg);
         line.FbClosed = false;
         line.FbDashed = bDashed;
+        line.FParentId = cursor.Parent;
+        line.FLegOrigin = ToVec3(cursor.LegOrigin);
         line.FPoints.push_back(ToVec3(cursor.WorldPos));
         line.FTimes.push_back(cursor.Time);
         StartCurrentFrameLine();
     }
 }
 } // namespace
+
+bool FindCoastPosition(const std::vector<TrajectoryPolyline>& polylines,
+      double time,
+      vec3& outPosition,
+      vec3* outVelocity,
+      EntityId* outParent,
+      vec3* outLegOrigin)
+{
+    if (time < 0.0)
+        return false;
+
+    for (const TrajectoryPolyline& line : polylines)
+    {
+        const u32 count = (u32)line.FPoints.size();
+        // Dashed lines are the post-burn prediction. Their times restart at the node, so the sample stays on the solid coast.
+        if (count < 2 || line.FTimes.size() != count || line.FbDashed || !line.FParentId.Valid())
+            continue;
+
+        for (u32 index = 0; index + 1u < count; ++index)
+        {
+            const double startTime = line.FTimes[index];
+            const double endTime = line.FTimes[index + 1u];
+            if (time < startTime || time > endTime)
+                continue;
+
+            const double span = endTime - startTime;
+            const float blend = (span <= 1e-8) ? 0.f : (float)((time - startTime) / span);
+            outPosition = line.FPoints[index] * (1.f - blend) + line.FPoints[index + 1u] * blend;
+            if (outVelocity != nullptr)
+            {
+                *outVelocity = (span <= 1e-8) ? vec3(0.f) : (line.FPoints[index + 1u] - line.FPoints[index]) * (float)(1.0 / span);
+            }
+            if (outParent != nullptr)
+                *outParent = line.FParentId;
+            if (outLegOrigin != nullptr)
+                *outLegOrigin = line.FLegOrigin;
+            return true;
+        }
+    }
+
+    return false;
+}
 
 bool PredictCoastRelativeMotion(const RocketFlightPhaseSample& phase, double time, vec3& outRelativePosition, vec3& outRelativeVelocity)
 {
@@ -505,9 +554,20 @@ void RocketTrajectoryDrawerSystem::VirtualUpdate()
     ModuleSystem::VirtualUpdate();
 
     if (!FbVisible)
+    {
+        FPolylines.clear();
+        FBuiltFrame = 0;
         return;
+    }
 
     Build();
+    FBuiltFrame = TimeManager::GetFrameNumber();
+}
+
+bool RocketTrajectoryDrawerSystem::BuiltOnPreviousFrame() const
+{
+    const u32 frame = TimeManager::GetFrameNumber();
+    return FBuiltFrame != 0 && frame == FBuiltFrame + 1u;
 }
 
 void RocketTrajectoryDrawerSystem::Build()
