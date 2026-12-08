@@ -1,7 +1,9 @@
 ﻿#pragma once
 #include "Common/Types.h"
+#include "MemoryTracker.h"
 
 #include <list>
+
 namespace ECSEngine
 {
 template<typename T>
@@ -76,6 +78,8 @@ void* PoolAllocator<T, ChunkSize>::Allocate(const u32 parNumber)
     AlwaysCheckedAssert(parNumber < ChunkSize);
     AlwaysCheckedAssert(parNumber > 0);
 
+    RetainedCapacityScope retained;
+
     return FindContiguousAllocationSpot(parNumber);
 }
 
@@ -84,6 +88,8 @@ void PoolAllocator<T, ChunkSize>::Free(void* parPtr, const u32 parNumber)
 {
     if (parPtr == nullptr)
         return;
+
+    RetainedCapacityScope retained;
 
     ChunkIndexPair foundPosition = GetChunkAndIndexNumberForPtr(parPtr);
     AssertRelease((foundPosition.first != -1) && (foundPosition.second != -1));
@@ -216,6 +222,7 @@ void* PoolAllocator<T, ChunkSize>::FindContiguousAllocationSpot(const u32 parNum
 template<class T, u32 ChunkSize>
 void PoolAllocator<T, ChunkSize>::GrowOneChunk()
 {
+    RetainedCapacityScope retained;
     const u32 chunkId = (u32)FChunks.size();
     FChunks.push_back(new Chunk<T, ChunkSize>());
 

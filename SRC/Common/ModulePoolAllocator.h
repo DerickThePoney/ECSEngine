@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "Common/MemoryTracker.h"
 #include "Common/Types.h"
 
 namespace ECSEngine
@@ -56,6 +57,7 @@ private:
 template<class T, int ChunkSize, bool IsFixed>
 void ECSEngine::ModulePoolAllocator<T, ChunkSize, IsFixed>::AllocateNewChunk()
 {
+    RetainedCapacityScope retained;
     AssertRelease(!IsFixed || FSize == 0);
     FChunks.push_back(new ModuleDataChunk<T, ChunkSize>());
     FSize += ChunkSize;
@@ -112,7 +114,11 @@ void ModulePoolAllocator<T, ChunkSize, IsFixed>::AllocateAtIndex(u32 parIndex)
 
     pointer_type ptr = FChunks[chunkIndex]->AsPtr(indexInChunk);
     new (ptr) T;
-    FAllocatedIndexes.insert(parIndex);
+
+    {
+        RetainedCapacityScope retained;
+        FAllocatedIndexes.insert(parIndex);
+    }
 }
 
 template<class T, int ChunkSize, bool IsFixed>
