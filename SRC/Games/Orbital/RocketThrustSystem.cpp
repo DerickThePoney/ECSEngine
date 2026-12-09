@@ -7,13 +7,20 @@
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
 #include "FuelTankModule.h"
+#include "ManeuverNodeHelpers.h"
 #include "NozzleEngineModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
+#include "RocketTrajectoryDrawerSystem.h"
 
 namespace ECSEngine
 {
+namespace
+{
+constexpr float kManeuverBurnClearSpeed = 0.05f;
+}
+
 RocketThrustSystem::RocketThrustSystem()
 {
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
@@ -35,7 +42,7 @@ void RocketThrustSystem::VirtualUpdate()
 
     AssertRelease(rocketManagerAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
     const float DT = TimeManager::GameplayDeltaTime();
-    foreachitemconst(rocketManager, rocketManagerAccessor)
+    foreachitem(rocketManager, rocketManagerAccessor)
     {
         const RocketFlightSampledDataModule* sample = sampleAccessor[rocketManager.UnitId()];
         AssertRelease(sample != nullptr);
@@ -75,6 +82,45 @@ void RocketThrustSystem::VirtualUpdate()
         const float Prop = ConsumptionRatio * nozzleEngine->Throttle() * nozzleEngine->MaxThrust();
         vec3 PropulsionForce = (mat4(BodyOrientation) * vec4(0.f, Prop, 0.f, 0.f)).xyz();
         Physics::AddForceToBody(NozzleBody->BodyHandle(), PropulsionForce, false);
+
+        // Subtract this tick of thrust from the maneuver command. Gravity and drag stay in the propagated state.
+        ManeuverNode& maneuverNode = rocketManager.GetManeuverNode();
+        const RocketFlightPhaseSample& phase = sample->PreForce();
+        const float mass = phase.FVessel.FMass;
+        if (maneuverNode.Active() && phase.FVessel.FbValid && phase.FbParentPoseValid && mass > 0.f)
+        {
+            const vec3 WorldDV = PropulsionForce * DT / mass;
+            vec3 relativePosition;
+            vec3 relativeVelocity;
+            bool bHaveFrame = false;
+            if (maneuverNode.TimeToNode() > 0.0)
+            {
+                bHaveFrame = PredictCoastRelativeMotion(phase, maneuverNode.TimeToNode(), relativePosition, relativeVelocity);
+            }
+            else
+            {
+                relativePosition = phase.FVessel.FPosition - phase.FParentPosition;
+                relativeVelocity = phase.FVessel.FVelocity - phase.FParentVelocity;
+                bHaveFrame = true;
+            }
+
+            vec3 spentCommand;
+            if (bHaveFrame && ManeuverNodeHelpers::BurnCommandFromWorldDeltaV(relativePosition, relativeVelocity, WorldDV, spentCommand))
+            {
+                const vec3 remaining = maneuverNode.BurnCommand() - spentCommand;
+                if (Length(remaining) < kManeuverBurnClearSpeed)
+                {
+                    maneuverNode.SetActive(false);
+                    maneuverNode.SetBurnCommand(vec3(0.f));
+                    maneuverNode.SetTimeToNode(0.0);
+                    maneuverNode.SetTimeToBurn(0.0);
+                }
+                else
+                {
+                    maneuverNode.SetBurnCommand(remaining);
+                }
+            }
+        }
     }
 }
 } // namespace ECSEngine
