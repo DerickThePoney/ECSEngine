@@ -2,6 +2,7 @@
 
 #include "Application/BaseApplication.h"
 #include "Application/CommonLoaders.h"
+#include "Application/SceneActionManagement.h"
 #include "AssetCookerUpdater.h"
 #include "Common/CallStack.h"
 #include "Common/MainOptions.h"
@@ -15,6 +16,7 @@ int main(int argc, char** argv)
         ~StaticRegistryCleanup()
         {
             ECSEngine::EntityTemplateManagerMethods::Cleanup();
+            ECSEngine::SceneActionManagement::DestroySceneActionManager();
             ECSEngine::Rendering::GFXOperatorDescriptorFactory::DestroyManager();
         }
     } staticRegistryCleanup;

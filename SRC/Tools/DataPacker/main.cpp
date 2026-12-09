@@ -1,11 +1,14 @@
 #include "stdafx.h"
 
+#include "Application/SceneActionManagement.h"
 #include "Common/CallStack.h"
 #include "Common/MainOptions.h"
 #include "Common/ResourceCache.h"
 #include "Common/ResourceFileDirectoryView.h"
 #include "DataPack/DataPackReader.h"
 #include "DataPack/DataPackWriter.h"
+#include "ECSCore/EntityTemplateManagerMethods.h"
+#include "RenderingCore/GFXOperator.h"
 #include "SoundCore/SoundResourceFileSystem.h"
 
 void PackFiles(const char* parDirectory, const std::set<std::string>& parExtensions, ECSEngine::ResourceCache* parCache)
@@ -31,6 +34,16 @@ void PackFiles(const char* parDirectory, const std::set<std::string>& parExtensi
 
 int main(int argc, char** argv)
 {
+    struct StaticRegistryCleanup
+    {
+        ~StaticRegistryCleanup()
+        {
+            ECSEngine::EntityTemplateManagerMethods::Cleanup();
+            ECSEngine::SceneActionManagement::DestroySceneActionManager();
+            ECSEngine::Rendering::GFXOperatorDescriptorFactory::DestroyManager();
+        }
+    } staticRegistryCleanup;
+
     ECSEngine::CallStack::InitializeSymbols();
     ECSEngine::ReadMainCommandLine(argc, argv);
 #ifndef COMPILE_FINAL
