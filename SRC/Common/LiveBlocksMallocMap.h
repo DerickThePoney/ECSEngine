@@ -33,9 +33,9 @@ public:
 
     ~LiveBlocksMallocMap();
 
-    void RecordAllocation(void* Ptr, u32 Size, u32 Category, bool bRetainedCapacity, void* RetAddr);
+    bool RecordAllocation(void* Ptr, u32 Size, u32 Category, bool bRetainedCapacity, void* RetAddr);
 
-    bool FreeRecord(void* Ptr, u32& OutCategory);
+    bool FreeRecord(void* Ptr, u32& OutCategory, u32& OutSize, bool& OutRetained);
 
     u32 ReportLeaksSize();
 

@@ -15,6 +15,39 @@ static constexpr const char* kMemoryCategoryNames[] = {
 #undef SET_MEMORY_CATEGORY
 };
 
+static MemoryCategoryTracker kMemoryCategoryTracker[static_cast<u32>(MemoryCategory::LENGTH)];
+static std::mutex kMemCatLock;
+template<bool bAlloc>
+void TrackMemoryInCategories(u32 Size, u32 Category, bool bRetainedCapacity)
+{
+    std::scoped_lock<std::mutex> guard(kMemCatLock);
+    MemoryCategoryTracker& tracker = kMemoryCategoryTracker[Category];
+    if (bAlloc)
+    {
+        if (bRetainedCapacity)
+        {
+            tracker.RetainedBytes += Size;
+        }
+        else
+        {
+            tracker.LiveBytes += Size;
+            tracker.LiveCount++;
+        }
+    }
+    else
+    {
+        if (bRetainedCapacity)
+        {
+            tracker.RetainedBytes -= Size;
+        }
+        else
+        {
+            tracker.LiveBytes -= Size;
+            tracker.LiveCount--;
+        }
+    }
+}
+
 static constexpr int kMaxCategoryDepth = 8;
 thread_local MemoryCategory GCategoryStack[kMaxCategoryDepth];
 thread_local int GCategoryDepth = 0;
@@ -61,8 +94,12 @@ void* MemoryTracker::Allocate(u32 Size, u32 Category, bool bRetainedCapacity, vo
     }
 
     FDepth++;
-    FAllocationMap.RecordAllocation(Result, Size, Category, bRetainedCapacity, RetAddr);
-    ALLOCN(Result, Size, kMemoryCategoryNames[Category]);
+    bool bSuccess = FAllocationMap.RecordAllocation(Result, Size, Category, bRetainedCapacity, RetAddr);
+    if (bSuccess)
+    {
+        TrackMemoryInCategories<true>(Size, Category, bRetainedCapacity);
+        ALLOCN(Result, Size, kMemoryCategoryNames[Category]);
+    }
     FDepth--;
 
     return Result;
@@ -82,12 +119,15 @@ void MemoryTracker::Free(void* Ptr)
 
     ++FDepth;
     u32 Category = 0;
-    bool bSuccess = FAllocationMap.FreeRecord(Ptr, Category);
+    u32 Size = 0;
+    bool bRetained = false;
+    bool bSuccess = FAllocationMap.FreeRecord(Ptr, Category, Size, bRetained);
     AssertRelease(bSuccess);
     if (bSuccess)
     {
         free(Ptr);
         FREEN(Ptr, kMemoryCategoryNames[Category]);
+        TrackMemoryInCategories<false>(Size, Category, bRetained);
     }
     --FDepth;
 }

@@ -32,7 +32,7 @@ LiveBlocksMallocMap::~LiveBlocksMallocMap()
     free(FBuckets);
 }
 
-void LiveBlocksMallocMap::RecordAllocation(void* Ptr, u32 Size, u32 Category, bool bRetainedCapacity, void* RetAddr)
+bool LiveBlocksMallocMap::RecordAllocation(void* Ptr, u32 Size, u32 Category, bool bRetainedCapacity, void* RetAddr)
 {
     std::scoped_lock<std::mutex> lock_guard(FLock);
 
@@ -41,7 +41,7 @@ void LiveBlocksMallocMap::RecordAllocation(void* Ptr, u32 Size, u32 Category, bo
         if (!GrowCapacity())
         {
             AssertNotReachedMsg("Not enough memory !!");
-            return;
+            return false;
         }
         AssertRelease(FFreeList != EmptyBucketGuard);
     }
@@ -62,9 +62,11 @@ void LiveBlocksMallocMap::RecordAllocation(void* Ptr, u32 Size, u32 Category, bo
     // insert in current list
     BlockToFill.Next = FBuckets[Bucket];
     FBuckets[Bucket] = CurrentBlockIndex;
+
+    return true;
 }
 
-bool LiveBlocksMallocMap::FreeRecord(void* Ptr, u32& OutCategory)
+bool LiveBlocksMallocMap::FreeRecord(void* Ptr, u32& OutCategory, u32& OutSize, bool& OutRetained)
 {
     std::scoped_lock<std::mutex> lock_guard(FLock);
     u64 PointerHash = HashPointer(Ptr);
@@ -96,6 +98,8 @@ bool LiveBlocksMallocMap::FreeRecord(void* Ptr, u32& OutCategory)
         PrevBlock.Next = CurrentBlock.Next;
     }
     OutCategory = CurrentBlock.CategoryIndex;
+    OutSize = CurrentBlock.Size;
+    OutRetained = CurrentBlock.bRetainedCapacity;
     CurrentBlock.Reset();
     CurrentBlock.Next = FFreeList;
     FFreeList = BlockIndex;

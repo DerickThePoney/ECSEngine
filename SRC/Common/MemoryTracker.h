@@ -29,6 +29,13 @@ private:
     LiveBlocksMallocMap FAllocationMap;
 };
 
+struct MemoryCategoryTracker
+{
+    u32 LiveBytes = 0;
+    u32 LiveCount = 0;
+    u32 RetainedBytes = 0;
+};
+
 struct RetainedCapacityScope
 {
     RetainedCapacityScope() { MemoryTracker::PushRetainedCapacity(); }
