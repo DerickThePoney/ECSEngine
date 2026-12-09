@@ -34,7 +34,7 @@ private:
     alignas(T) PtrType<T> FChunk[ChunkSize];
 };
 
-template<class T, u32 ChunkSize>
+template<class T, u32 ChunkSize, MemoryCategory Category>
 class PoolAllocator
 {
     static_assert(ChunkSize > 0, "Impossible de pooler avec des chunks de taille 0");
@@ -61,35 +61,37 @@ private:
     std::vector<Chunk<pooled_type, ChunkSize>*> FChunks;
 };
 
-template<class T, u32 ChunkSize>
-PoolAllocator<T, ChunkSize>::PoolAllocator()
+template<class T, u32 ChunkSize, MemoryCategory Category>
+PoolAllocator<T, ChunkSize, Category>::PoolAllocator()
 {
 }
 
-template<class T, u32 ChunkSize>
-PoolAllocator<T, ChunkSize>::~PoolAllocator()
+template<class T, u32 ChunkSize, MemoryCategory Category>
+PoolAllocator<T, ChunkSize, Category>::~PoolAllocator()
 {
     forrange(i, 0, FChunks.size()) delete FChunks[i];
 }
 
-template<class T, u32 ChunkSize>
-void* PoolAllocator<T, ChunkSize>::Allocate(const u32 parNumber)
+template<class T, u32 ChunkSize, MemoryCategory Category>
+void* PoolAllocator<T, ChunkSize, Category>::Allocate(const u32 parNumber)
 {
     AlwaysCheckedAssert(parNumber < ChunkSize);
     AlwaysCheckedAssert(parNumber > 0);
 
     RetainedCapacityScope retained;
+    MemoryCategoryScope categoryScope(Category);
 
     return FindContiguousAllocationSpot(parNumber);
 }
 
-template<class T, u32 ChunkSize>
-void PoolAllocator<T, ChunkSize>::Free(void* parPtr, const u32 parNumber)
+template<class T, u32 ChunkSize, MemoryCategory Category>
+void PoolAllocator<T, ChunkSize, Category>::Free(void* parPtr, const u32 parNumber)
 {
     if (parPtr == nullptr)
         return;
 
     RetainedCapacityScope retained;
+    MemoryCategoryScope categoryScope(Category);
 
     ChunkIndexPair foundPosition = GetChunkAndIndexNumberForPtr(parPtr);
     AssertRelease((foundPosition.first != -1) && (foundPosition.second != -1));
@@ -145,8 +147,8 @@ void PoolAllocator<T, ChunkSize>::Free(void* parPtr, const u32 parNumber)
         chunkFreeBlocks.insert(itFound, newFreeBlock);
 }
 
-template<class T, u32 ChunkSize>
-std::pair<u32, u32> PoolAllocator<T, ChunkSize>::GetChunkAndIndexNumberForPtr(void* parPtr)
+template<class T, u32 ChunkSize, MemoryCategory Category>
+std::pair<u32, u32> PoolAllocator<T, ChunkSize, Category>::GetChunkAndIndexNumberForPtr(void* parPtr)
 {
     forrange(i, 0, FChunks.size())
     {
@@ -158,8 +160,8 @@ std::pair<u32, u32> PoolAllocator<T, ChunkSize>::GetChunkAndIndexNumberForPtr(vo
     return { -1, -1 };
 }
 
-template<class T, u32 ChunkSize>
-void* PoolAllocator<T, ChunkSize>::FindContiguousAllocationSpot(const u32 parNumber)
+template<class T, u32 ChunkSize, MemoryCategory Category>
+void* PoolAllocator<T, ChunkSize, Category>::FindContiguousAllocationSpot(const u32 parNumber)
 {
     AlwaysCheckedAssert(parNumber < ChunkSize);
     AlwaysCheckedAssert(parNumber > 0);
@@ -219,10 +221,12 @@ void* PoolAllocator<T, ChunkSize>::FindContiguousAllocationSpot(const u32 parNum
     return result;
 }
 
-template<class T, u32 ChunkSize>
-void PoolAllocator<T, ChunkSize>::GrowOneChunk()
+template<class T, u32 ChunkSize, MemoryCategory Category>
+void PoolAllocator<T, ChunkSize, Category>::GrowOneChunk()
 {
     RetainedCapacityScope retained;
+    MemoryCategoryScope categoryScope(Category);
+
     const u32 chunkId = (u32)FChunks.size();
     FChunks.push_back(new Chunk<T, ChunkSize>());
 
@@ -233,9 +237,9 @@ void PoolAllocator<T, ChunkSize>::GrowOneChunk()
     FFreeBlocks.insert_or_assign(chunkId, newFreeblocks);
 }
 
-#define DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, CHUNK_SIZE)                                                                                                                 \
+#define DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, CHUNK_SIZE, CATEGORY)                                                                                                       \
 public:                                                                                                                                                                            \
-    static PoolAllocator<TYPE, CHUNK_SIZE> sPool##TYPE;                                                                                                                            \
+    static PoolAllocator<TYPE, CHUNK_SIZE, CATEGORY> sPool##TYPE;                                                                                                                  \
     static void* operator new(std::size_t count)                                                                                                                                   \
     {                                                                                                                                                                              \
         return TYPE::sPool##TYPE.Allocate((u32)(count / sizeof(TYPE)));                                                                                                            \
@@ -255,10 +259,10 @@ public:                                                                         
                                                                                                                                                                                    \
 private:
 
-#define TEMPLATE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, TEMPLATE, CHUNK_SIZE)                                                                                                      \
+#define TEMPLATE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, TEMPLATE, CHUNK_SIZE, CATEGORY)                                                                                            \
 public:                                                                                                                                                                            \
     using ThisType = TYPE<TEMPLATE>;                                                                                                                                               \
-    static inline PoolAllocator<ThisType, CHUNK_SIZE> sPool##TYPE##TEMPLATE = PoolAllocator<ThisType, CHUNK_SIZE>();                                                               \
+    static inline PoolAllocator<ThisType, CHUNK_SIZE, CATEGORY> sPool##TYPE##TEMPLATE = PoolAllocator<ThisType, CHUNK_SIZE, CATEGORY>();                                           \
     static void* operator new(std::size_t count)                                                                                                                                   \
     {                                                                                                                                                                              \
         return ThisType::sPool##TYPE##TEMPLATE.Allocate((u32)(count / sizeof(ThisType)));                                                                                          \
@@ -278,13 +282,14 @@ public:                                                                         
                                                                                                                                                                                    \
 private:
 
-#define IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, CHUNK_SIZE) PoolAllocator<TYPE, CHUNK_SIZE> TYPE::sPool##TYPE = PoolAllocator<TYPE, CHUNK_SIZE>();
-#define IMPLEMENT_POOL_ALLOCATED_INTERNAL_CUSTOM_CHUNK_SIZE(PARENT, TYPE, CHUNK_SIZE)                                                                                              \
-    PoolAllocator<PARENT::TYPE, CHUNK_SIZE> PARENT::TYPE::sPool##TYPE = PoolAllocator<PARENT::TYPE, CHUNK_SIZE>();
+#define IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, CHUNK_SIZE, CATEGORY)                                                                                                     \
+    PoolAllocator<TYPE, CHUNK_SIZE, CATEGORY> TYPE::sPool##TYPE = PoolAllocator<TYPE, CHUNK_SIZE, CATEGORY>();
+#define IMPLEMENT_POOL_ALLOCATED_INTERNAL_CUSTOM_CHUNK_SIZE(PARENT, TYPE, CHUNK_SIZE, CATEGORY)                                                                                    \
+    PoolAllocator<PARENT::TYPE, CHUNK_SIZE, CATEGORY> PARENT::TYPE::sPool##TYPE = PoolAllocator<PARENT::TYPE, CHUNK_SIZE, CATEGORY>();
 
-#define DECLARE_POOL_ALLOCATED(TYPE) DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, 1024)
-#define TEMPLATE_POOL_ALLOCATED(TYPE, TEMPLATE) TEMPLATE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, TEMPLATE, 1024)
-#define IMPLEMENT_POOL_ALLOCATED(TYPE) IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, 1024)
-#define IMPLEMENT_POOL_ALLOCATED_INTERNAL(PARENT, TYPE) IMPLEMENT_POOL_ALLOCATED_INTERNAL_CUSTOM_CHUNK_SIZE(PARENT, TYPE, 1024)
+#define DECLARE_POOL_ALLOCATED(TYPE, CATEGORY) DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, 1024, CATEGORY)
+#define TEMPLATE_POOL_ALLOCATED(TYPE, TEMPLATE, CATEGORY) TEMPLATE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, TEMPLATE, 1024, CATEGORY)
+#define IMPLEMENT_POOL_ALLOCATED(TYPE, CATEGORY) IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(TYPE, 1024, CATEGORY)
+#define IMPLEMENT_POOL_ALLOCATED_INTERNAL(PARENT, TYPE, CATEGORY) IMPLEMENT_POOL_ALLOCATED_INTERNAL_CUSTOM_CHUNK_SIZE(PARENT, TYPE, 1024, CATEGORY)
 
 } // namespace ECSEngine
