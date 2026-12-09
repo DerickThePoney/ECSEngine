@@ -12,7 +12,7 @@ namespace ECSEngine
 static constexpr const char* kMemoryCategoryNames[] = {
 #define SET_MEMORY_CATEGORY(X) #X,
 #include "MemoryCategory.inl"
-#undef SET_MEMORY_CATEGORY(X)
+#undef SET_MEMORY_CATEGORY
 };
 
 static constexpr int kMaxCategoryDepth = 8;
