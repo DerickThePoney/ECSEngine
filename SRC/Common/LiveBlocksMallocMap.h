@@ -35,7 +35,7 @@ public:
 
     void RecordAllocation(void* Ptr, u32 Size, u32 Category, bool bRetainedCapacity, void* RetAddr);
 
-    bool FreeRecord(void* Ptr);
+    bool FreeRecord(void* Ptr, u32& OutCategory);
 
     u32 ReportLeaksSize();
 

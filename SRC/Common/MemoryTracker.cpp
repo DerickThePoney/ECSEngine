@@ -2,12 +2,41 @@
 
 #include "MemoryTracker.h"
 
+#include "Profiling.h"
 
 #include <cstdio>
 #include <new>
 
 namespace ECSEngine
 {
+static constexpr const char* kMemoryCategoryNames[] = {
+#define SET_MEMORY_CATEGORY(X) #X,
+#include "MemoryCategory.inl"
+#undef SET_MEMORY_CATEGORY(X)
+};
+
+static constexpr int kMaxCategoryDepth = 8;
+thread_local MemoryCategory GCategoryStack[kMaxCategoryDepth];
+thread_local int GCategoryDepth = 0;
+
+void MemoryTracker::PushCategory(MemoryCategory category)
+{
+    AssertRelease(GCategoryDepth < kMaxCategoryDepth);
+    GCategoryStack[GCategoryDepth++] = category;
+}
+
+void MemoryTracker::PopCategory()
+{
+    AssertRelease(GCategoryDepth > 0);
+    --GCategoryDepth;
+}
+
+MemoryCategory MemoryTracker::ActiveCategory()
+{
+    if (GCategoryDepth == 0)
+        return MemoryCategory::Uncategorised;
+    return GCategoryStack[GCategoryDepth - 1];
+}
 
 MemoryTracker& MemoryTracker::Instance()
 {
@@ -33,6 +62,7 @@ void* MemoryTracker::Allocate(u32 Size, u32 Category, bool bRetainedCapacity, vo
 
     FDepth++;
     FAllocationMap.RecordAllocation(Result, Size, Category, bRetainedCapacity, RetAddr);
+    ALLOCN(Result, Size, kMemoryCategoryNames[Category]);
     FDepth--;
 
     return Result;
@@ -51,10 +81,14 @@ void MemoryTracker::Free(void* Ptr)
     }
 
     ++FDepth;
-    bool bSuccess = FAllocationMap.FreeRecord(Ptr);
+    u32 Category = 0;
+    bool bSuccess = FAllocationMap.FreeRecord(Ptr, Category);
     AssertRelease(bSuccess);
     if (bSuccess)
+    {
         free(Ptr);
+        FREEN(Ptr, kMemoryCategoryNames[Category]);
+    }
     --FDepth;
 }
 
@@ -91,7 +125,8 @@ bool MemoryTracker::RetainedCapacityActive()
 
 void* operator new(std::size_t count)
 {
-    void* ptr = ECSEngine::MemoryTracker::Instance().Allocate(static_cast<u32>(count), 0, ECSEngine::MemoryTracker::RetainedCapacityActive(), _ReturnAddress());
+    void* ptr = ECSEngine::MemoryTracker::Instance().Allocate(
+          static_cast<u32>(count), static_cast<u32>(ECSEngine::MemoryTracker::ActiveCategory()), ECSEngine::MemoryTracker::RetainedCapacityActive(), _ReturnAddress());
     if (ptr == nullptr)
         throw std::bad_alloc();
     return ptr;

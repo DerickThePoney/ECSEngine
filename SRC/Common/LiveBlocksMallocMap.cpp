@@ -64,7 +64,7 @@ void LiveBlocksMallocMap::RecordAllocation(void* Ptr, u32 Size, u32 Category, bo
     FBuckets[Bucket] = CurrentBlockIndex;
 }
 
-bool LiveBlocksMallocMap::FreeRecord(void* Ptr)
+bool LiveBlocksMallocMap::FreeRecord(void* Ptr, u32& OutCategory)
 {
     std::scoped_lock<std::mutex> lock_guard(FLock);
     u64 PointerHash = HashPointer(Ptr);
@@ -95,7 +95,7 @@ bool LiveBlocksMallocMap::FreeRecord(void* Ptr)
         LiveBlock& PrevBlock = FData[PrevBlockIndex];
         PrevBlock.Next = CurrentBlock.Next;
     }
-
+    OutCategory = CurrentBlock.CategoryIndex;
     CurrentBlock.Reset();
     CurrentBlock.Next = FFreeList;
     FFreeList = BlockIndex;
@@ -112,7 +112,7 @@ u32 LiveBlocksMallocMap::ReportLeaksSize()
         u32 TotalSize = 0;
     };
     constexpr u32 kMaxGroups = 128;
-    CallerGroup groups[kMaxGroups]{};
+    CallerGroup groups[kMaxGroups]{ };
     u32 groupCount = 0;
     u32 droppedBytes = 0;
     u32 Result = 0;
@@ -175,7 +175,7 @@ u32 LiveBlocksMallocMap::ReportLeaksSize()
         const CallerGroup& group = groups[i];
         DWORD64 displacement = 0;
         DWORD lineDisplacement = 0;
-        IMAGEHLP_LINE64 lineInfo{};
+        IMAGEHLP_LINE64 lineInfo{ };
         lineInfo.SizeOfStruct = sizeof(IMAGEHLP_LINE64);
         const DWORD64 addr = reinterpret_cast<DWORD64>(group.RetAddr) - 4;
 
