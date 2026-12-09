@@ -13,6 +13,7 @@
 #include "PlanetGravityModule.h"
 #include "PlanetaryBodySampledDataModule.h"
 #include "PlanetarySOIManager.h"
+#include "ManeuverNodeHelpers.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawConfig.h"
@@ -644,7 +645,7 @@ void RocketTrajectoryDrawerSystem::Build()
         return;
 
     vec3 burnWorld;
-    if (!ManeuverBurnWorldDeltaV(ToVec3(burnCursor.WorldPos - burnParentPos), ToVec3(burnCursor.WorldVel - burnParentVel), node.BurnCommand(), burnWorld))
+    if (!ManeuverNodeHelpers::ManeuverBurnWorldDeltaV(ToVec3(burnCursor.WorldPos - burnParentPos), ToVec3(burnCursor.WorldVel - burnParentVel), node.BurnCommand(), burnWorld))
         return;
 
     burnCursor.WorldVel += dvec3((double)burnWorld.x, (double)burnWorld.y, (double)burnWorld.z);

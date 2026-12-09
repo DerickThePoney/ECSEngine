@@ -11,6 +11,7 @@
 #include "PlanetGravityModule.h"
 #include "PlanetaryBodySampledDataModule.h"
 #include "RocketFlightSampledDataModule.h"
+#include "ManeuverNodeHelpers.h"
 #include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawerSystem.h"
 
@@ -117,11 +118,11 @@ void ComputeSASTarget(RocketManagerModule& rocketManager, const RocketFlightPhas
         }
 
         vec3 burnWorld;
-        if (!bHaveCoast || !ManeuverBurnWorldDeltaV(relativePosition, relativeVelocity, node.BurnCommand(), burnWorld))
+        if (!bHaveCoast || !ManeuverNodeHelpers::ManeuverBurnWorldDeltaV(relativePosition, relativeVelocity, node.BurnCommand(), burnWorld))
         {
             if (!PredictCoastRelativeMotion(phase, node.TimeToNode(), relativePosition, relativeVelocity))
                 return;
-            if (!ManeuverBurnWorldDeltaV(relativePosition, relativeVelocity, node.BurnCommand(), burnWorld))
+            if (!ManeuverNodeHelpers::ManeuverBurnWorldDeltaV(relativePosition, relativeVelocity, node.BurnCommand(), burnWorld))
                 return;
         }
 

@@ -96,10 +96,6 @@ private:
     bool FbActive = false;
 };
 
-// BurnCommand is m/s of prograde (x), normal (y) and radial out (z) in the parent frame at the node.
-// The directions are the SAS ones: velocity, r × v, and r. outDeltaV is that combination in world axes.
-bool ManeuverBurnWorldDeltaV(const vec3& relativePosition, const vec3& relativeVelocity, const vec3& burnCommand, vec3& outDeltaV);
-
 class RocketManagerModule : public Module
 {
     DECLARE_MODULE(RocketManagerModule);
