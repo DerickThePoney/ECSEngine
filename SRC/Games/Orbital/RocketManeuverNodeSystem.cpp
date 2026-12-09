@@ -79,7 +79,9 @@ void RocketManeuverNodeSystem::VirtualUpdate()
         }
 
         node.SetTimeToBurn(node.TimeToBurn() - DT);
-        node.SetTimeToNode(node.TimeToNode() - DT);
+        // Hold the node on the ship once it arrives. A negative time drops the dashed leg while the burn is still going.
+        const double timeToNode = node.TimeToNode() - DT;
+        node.SetTimeToNode(timeToNode < 0.0 ? 0.0 : timeToNode);
     }
 }
 
