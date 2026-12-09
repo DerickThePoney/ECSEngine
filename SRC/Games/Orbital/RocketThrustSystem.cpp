@@ -9,7 +9,10 @@
 #include "FuelTankModule.h"
 #include "ManeuverNodeHelpers.h"
 #include "NozzleEngineModule.h"
+#include "OrbitalPathFollowerModule.h"
 #include "Physics/PhysicsAPI.h"
+#include "PlanetGravityModule.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawerSystem.h"
@@ -28,6 +31,9 @@ RocketThrustSystem::RocketThrustSystem()
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
     RegisterDependency<NozzleEngineModule>(EEntityWorlds::STANDARD);
     RegisterDependency<FuelTankModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlanetaryBodySampledDataModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<OrbitalPathFollowerModule>(EEntityWorlds::STANDARD);
 }
 
 void RocketThrustSystem::VirtualUpdate()
