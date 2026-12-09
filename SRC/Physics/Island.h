@@ -38,6 +38,7 @@ public:
 private:
     std::vector<RigidBody*> FBodies;
     std::vector<VelocityState> FVelocities;
+    std::vector<vec3> FPositions;
     std::vector<Contact*> FContacts;
     std::vector<ContactState> FContactStates;
 };

@@ -112,7 +112,7 @@ void WeldJointBatch::PreSolve(Island* island, float dt)
     }
 }
 
-void WeldJointBatch::Solve(Island* island)
+void WeldJointBatch::SolveVelocity(Island* island)
 {
     foreachitem(S, FStates)
     {
@@ -151,6 +151,40 @@ void WeldJointBatch::Solve(Island* island)
         solveAngularAxis(S.AngularImpulse.y, S.angularM_eff.y, S.angularBias.y, S.e1);
         solveAngularAxis(S.AngularImpulse.z, S.angularM_eff.z, S.angularBias.z, S.e2);
     }
+}
+
+// Anchors first, then the three rotational locks, which read the pose the anchor correction just wrote.
+// Nothing here is added to FPointImpulse or FAngularImpulse. Those stay the velocity warm start.
+bool WeldJointBatch::SolvePosition(Island* /*island*/)
+{
+    bool any = false;
+    PhysicsEngine& Engine = PhysicsEngine::Instance();
+    foreachitem(S, FStates)
+    {
+        WeldJoint* J = S.Joint;
+        RigidBody* bodyA = Engine.GetRigidBody(J->FBodyA);
+        RigidBody* bodyB = Engine.GetRigidBody(J->FBodyB);
+        AssertRelease(bodyA && bodyB);
+
+        JointPositionBody A;
+        JointPositionBody B;
+        JointLoadPositionBody(A, bodyA->FCenterOfMassWorld, bodyA->FOrientation, bodyA->FInvMass, bodyA->FInverseInertiaTensor);
+        JointLoadPositionBody(B, bodyB->FCenterOfMassWorld, bodyB->FOrientation, bodyB->FInvMass, bodyB->FInverseInertiaTensor);
+
+        const vec3 rA = JointRotate(A.orientation, J->FConfig.FCommon.FAnchorALocal - bodyA->FCenterOfMassLocal);
+        const vec3 rB = JointRotate(B.orientation, J->FConfig.FCommon.FAnchorBLocal - bodyB->FCenterOfMassLocal);
+        const vec3 separation = (B.center + rB) - (A.center + rA);
+
+        bool moved = ApplyJointPointSeparation(A, B, rA, rB, separation);
+        moved = ApplyWeldAngularPosition(A, B, J->FBindRelative) || moved;
+        if (!moved)
+            continue;
+
+        any = true;
+        JointStorePositionBody(bodyA->FPosition, bodyA->FCenterOfMassWorld, bodyA->FOrientation, bodyA->FCenterOfMassLocal, A);
+        JointStorePositionBody(bodyB->FPosition, bodyB->FCenterOfMassWorld, bodyB->FOrientation, bodyB->FCenterOfMassLocal, B);
+    }
+    return any;
 }
 
 void WeldJointBatch::Shutdown()

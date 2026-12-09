@@ -19,7 +19,8 @@ public:
     virtual void Add(JointBase* joint) = 0;
     virtual void Initialize(Island* island) = 0;
     virtual void PreSolve(Island* island, float dt) = 0;
-    virtual void Solve(Island* island) = 0;
+    virtual void SolveVelocity(Island* island) = 0;
+    virtual bool SolvePosition(Island* /*island*/) { return false; }
     virtual void Shutdown() = 0;
 };
 

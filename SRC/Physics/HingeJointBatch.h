@@ -57,7 +57,8 @@ class HingeJointBatch : public JointBatch<HingeJoint, HingeJointState, EJointTyp
 public:
     void Initialize(Island* island) override;
     void PreSolve(Island* island, float dt) override;
-    void Solve(Island* island) override;
+    void SolveVelocity(Island* island) override;
+    bool SolvePosition(Island* island) override;
     void Shutdown() override;
 };
 
