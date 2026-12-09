@@ -11,7 +11,7 @@ public:
 
     ~MemoryTracker();
 
-    void* Allocate(u32 Size, u32 Category, bool bRetainedCapacity);
+    void* Allocate(u32 Size, u32 Category, bool bRetainedCapacity, void* RetAddr);
     void Free(void* Ptr);
 
     static void PushRetainedCapacity();

@@ -19,7 +19,7 @@ MemoryTracker::~MemoryTracker()
 }
 
 thread_local int FDepth = 0;
-void* MemoryTracker::Allocate(u32 Size, u32 Category, bool bRetainedCapacity)
+void* MemoryTracker::Allocate(u32 Size, u32 Category, bool bRetainedCapacity, void* RetAddr)
 {
     void* Result = malloc(Size);
 
@@ -30,7 +30,7 @@ void* MemoryTracker::Allocate(u32 Size, u32 Category, bool bRetainedCapacity)
     }
 
     FDepth++;
-    FAllocationMap.RecordAllocation(Result, Size, Category, bRetainedCapacity);
+    FAllocationMap.RecordAllocation(Result, Size, Category, bRetainedCapacity, RetAddr);
     FDepth--;
 
     return Result;
@@ -83,7 +83,7 @@ bool MemoryTracker::RetainedCapacityActive()
 
 void* operator new(std::size_t count)
 {
-    void* ptr = ECSEngine::MemoryTracker::Instance().Allocate(static_cast<u32>(count), 0, ECSEngine::MemoryTracker::RetainedCapacityActive());
+    void* ptr = ECSEngine::MemoryTracker::Instance().Allocate(static_cast<u32>(count), 0, ECSEngine::MemoryTracker::RetainedCapacityActive(), _ReturnAddress());
     if (ptr == nullptr)
         throw std::bad_alloc();
     return ptr;

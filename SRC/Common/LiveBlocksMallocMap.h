@@ -5,6 +5,7 @@ namespace ECSEngine
 struct LiveBlock
 {
     void* Ptr = nullptr;
+    void* RetAddr = nullptr;
     u32 Size = 0;
     u32 CategoryIndex = 0;
     u32 Next = 0xFFFFFFFFu;
@@ -13,6 +14,7 @@ struct LiveBlock
     void Reset()
     {
         Ptr = nullptr;
+        RetAddr = nullptr;
         Size = 0;
         CategoryIndex = 0;
         Next = 0xFFFFFFFFu;
@@ -31,7 +33,7 @@ public:
 
     ~LiveBlocksMallocMap();
 
-    void RecordAllocation(void* Ptr, u32 Size, u32 Category, bool bRetainedCapacity);
+    void RecordAllocation(void* Ptr, u32 Size, u32 Category, bool bRetainedCapacity, void* RetAddr);
 
     bool FreeRecord(void* Ptr);
 

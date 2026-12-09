@@ -2,6 +2,13 @@
 
 #include "LiveBlocksMallocMap.h"
 
+#include "CallStack.h"
+
+// clang-format off
+#include <windows.h>
+#include <dbghelp.h>
+// clang-format on
+
 namespace ECSEngine
 {
 
@@ -23,7 +30,7 @@ LiveBlocksMallocMap::~LiveBlocksMallocMap()
     free(FBuckets);
 }
 
-void LiveBlocksMallocMap::RecordAllocation(void* Ptr, u32 Size, u32 Category, bool bRetainedCapacity)
+void LiveBlocksMallocMap::RecordAllocation(void* Ptr, u32 Size, u32 Category, bool bRetainedCapacity, void* RetAddr)
 {
     std::scoped_lock<std::mutex> lock_guard(FLock);
 
@@ -43,6 +50,7 @@ void LiveBlocksMallocMap::RecordAllocation(void* Ptr, u32 Size, u32 Category, bo
     u32 CurrentBlockIndex = FFreeList;
     LiveBlock& BlockToFill = FData[FFreeList];
     BlockToFill.Ptr = Ptr;
+    BlockToFill.RetAddr = RetAddr;
     BlockToFill.Size = Size;
     BlockToFill.CategoryIndex = Category;
     BlockToFill.bRetainedCapacity = bRetainedCapacity;
@@ -95,13 +103,16 @@ bool LiveBlocksMallocMap::FreeRecord(void* Ptr)
 
 u32 LiveBlocksMallocMap::ReportLeaksSize()
 {
-    struct SizeCount
+    struct CallerGroup
     {
-        u32 Size;
-        u32 Count;
+        void* RetAddr = nullptr;
+        u32 Count = 0;
+        u32 TotalSize = 0;
     };
-    SizeCount counts[32]{ };
-    u32 countCount = 0;
+    constexpr u32 kMaxGroups = 128;
+    CallerGroup groups[kMaxGroups]{};
+    u32 groupCount = 0;
+    u32 droppedBytes = 0;
     u32 Result = 0;
 
     {
@@ -114,19 +125,72 @@ u32 LiveBlocksMallocMap::ReportLeaksSize()
 
             Result += block.Size;
             u32 slot = 0;
-            for (; slot < countCount; ++slot)
+            for (; slot < groupCount; ++slot)
             {
-                if (counts[slot].Size == block.Size)
+                if (groups[slot].RetAddr == block.RetAddr)
                     break;
             }
-            if (slot == countCount && countCount < 32)
-                counts[countCount++] = { block.Size, 0 };
-            if (slot < countCount)
-                counts[slot].Count++;
+            if (slot == groupCount)
+            {
+                if (groupCount == kMaxGroups)
+                {
+                    droppedBytes += block.Size;
+                    continue;
+                }
+                groups[groupCount++] = { block.RetAddr, 1, block.Size };
+            }
+            else
+            {
+                groups[slot].Count++;
+                groups[slot].TotalSize += block.Size;
+            }
         }
     }
 
-    forrange(i, 0, countCount) std::cout << counts[i].Size << " x " << counts[i].Count << std::endl;
+    for (u32 i = 1; i < groupCount; ++i)
+    {
+        CallerGroup key = groups[i];
+        u32 j = i;
+        while (j > 0 && groups[j - 1].TotalSize < key.TotalSize)
+        {
+            groups[j] = groups[j - 1];
+            --j;
+        }
+        groups[j] = key;
+    }
+
+    if (!CallStack::AreSymbolsInitialized())
+        CallStack::InitializeSymbols();
+
+    HANDLE process = CallStack::GetCurrentProcessHandle();
+    char symbolBuffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME];
+    PSYMBOL_INFO symbol = reinterpret_cast<PSYMBOL_INFO>(symbolBuffer);
+    symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+    symbol->MaxNameLen = MAX_SYM_NAME;
+
+    forrange(i, 0, groupCount)
+    {
+        const CallerGroup& group = groups[i];
+        DWORD64 displacement = 0;
+        DWORD lineDisplacement = 0;
+        IMAGEHLP_LINE64 lineInfo{};
+        lineInfo.SizeOfStruct = sizeof(IMAGEHLP_LINE64);
+        const DWORD64 addr = reinterpret_cast<DWORD64>(group.RetAddr) - 4;
+
+        const char* name = "?";
+        if (SymFromAddr(process, addr, &displacement, symbol) && symbol->Name != nullptr)
+            name = symbol->Name;
+
+        std::cout << group.TotalSize << " bytes  x" << group.Count << "  " << name;
+        if (SymGetLineFromAddr64(process, addr, &lineDisplacement, &lineInfo) && lineInfo.FileName != nullptr)
+            std::cout << "  " << lineInfo.FileName << ":" << lineInfo.LineNumber;
+        else
+            std::cout << "  " << group.RetAddr;
+        std::cout << std::endl;
+    }
+
+    if (droppedBytes != 0)
+        std::cout << droppedBytes << " bytes from callers past the cap" << std::endl;
 
     return Result;
 }
