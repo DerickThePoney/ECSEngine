@@ -4,6 +4,7 @@
 
 #include "Application/SceneScenario.h"
 #include "Common/CameraManager.h"
+#include "Common/MemoryTracker.h"
 #include "Common/Resource.h"
 #include "Common/ResourceCache.h"
 #include "Common/ResourceHandle.h"
@@ -37,6 +38,7 @@ OrbitalScenarioUpdater::~OrbitalScenarioUpdater()
 
 void OrbitalScenarioUpdater::SetScenario(const std::string& parScenarioFile, bool bForceReload)
 {
+    MemoryCategoryScope scope(MemoryCategory::SceneLoad);
     FScenarioFileName = parScenarioFile;
     AssertRelease(FScenario == nullptr);
     Resource r(parScenarioFile);
@@ -57,6 +59,7 @@ void OrbitalScenarioUpdater::SetScenario(const std::string& parScenarioFile, boo
 
 void OrbitalScenarioUpdater::Initialise()
 {
+    MemoryCategoryScope scope(MemoryCategory::SceneLoad);
     Rendering::GameRenderer::CreateIFP();
     Rendering::GameRenderer::Instance().Initialise();
 
@@ -169,11 +172,13 @@ void OrbitalScenarioUpdater::Destroy()
 
 void OrbitalScenarioUpdater::RealtimeUpdate()
 {
+    MemoryCategoryScope scope(MemoryCategory::Gameplay);
     FRocketControllerSystem.Update();
 }
 
 void OrbitalScenarioUpdater::GameplayUpdate()
 {
+    MemoryCategoryScope scope(MemoryCategory::Gameplay);
     SCOPED_PROFILE_SIMPLE;
 
     AssertRelease(FScenario != nullptr);
@@ -270,6 +275,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
 
 void OrbitalScenarioUpdater::UIUpdate()
 {
+    MemoryCategoryScope scope(MemoryCategory::UI);
     OrbitalMousePolicyManager::Instance().Update();
 
     Rendering::ImGUI::SetImGuiContext(Rendering::RenderPassId::IMGUI_UI_PASS);
@@ -280,6 +286,7 @@ void OrbitalScenarioUpdater::UIUpdate()
 void OrbitalScenarioUpdater::DebugRender()
 {
 #ifdef WITH_VISUAL_DEBUG
+    MemoryCategoryScope scope(MemoryCategory::Render);
     {
         SCOPED_PROFILE(GameScenarioUpdater_DebugUpdate);
         Rendering::ImGUI::SetImGuiContext(Rendering::RenderPassId::IMGUI_DEBUG_PASS);
@@ -320,6 +327,7 @@ void OrbitalScenarioUpdater::DebugRender()
 
 void OrbitalScenarioUpdater::Render()
 {
+    MemoryCategoryScope scope(MemoryCategory::Render);
     Rendering::GFXRepresentationManager::Instance().OnGameplayFrameEnded();
     Rendering::GFXRepresentationManager::Instance().Update(TimeManager::FrameStartTime());
 

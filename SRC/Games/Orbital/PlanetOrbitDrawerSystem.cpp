@@ -2,13 +2,14 @@
 
 #include "PlanetOrbitDrawerSystem.h"
 
+#include "Common/MemoryTracker.h"
 #include "ECSCore/ModuleAccessor.h"
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
 #include "OrbitalPathFollowerModule.h"
-#include "PlanetaryBodySampledDataModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlanetOrbitDrawConfig.h"
+#include "PlanetaryBodySampledDataModule.h"
 
 namespace ECSEngine
 {
@@ -32,12 +33,14 @@ void PlanetOrbitDrawerSystem::VirtualUpdate()
     SCOPED_PROFILE(PlanetOrbit_Update);
 
     ModuleSystem::VirtualUpdate();
-
     if (!FbVisible)
         return;
 
-    RebuildLocalRingsIFN();
-    PlaceRings();
+    {
+        MemoryCategoryScope scope(MemoryCategory::Trajectory);
+        RebuildLocalRingsIFN();
+        PlaceRings();
+    }
 }
 
 void PlanetOrbitDrawerSystem::RebuildLocalRingsIFN()
@@ -104,7 +107,7 @@ void PlanetOrbitDrawerSystem::RebuildLocalRingsIFN()
     }
 
     FCachedRings = std::move(current);
-    FOrbits.assign(FCachedRings.size(), TrajectoryPolyline{});
+    FOrbits.assign(FCachedRings.size(), TrajectoryPolyline{ });
 }
 
 void PlanetOrbitDrawerSystem::PlaceRings()
@@ -120,7 +123,7 @@ void PlanetOrbitDrawerSystem::PlaceRings()
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
 
     if (FOrbits.size() != FCachedRings.size())
-        FOrbits.assign(FCachedRings.size(), TrajectoryPolyline{});
+        FOrbits.assign(FCachedRings.size(), TrajectoryPolyline{ });
 
     for (u32 ringIndex = 0; ringIndex < FCachedRings.size(); ++ringIndex)
     {

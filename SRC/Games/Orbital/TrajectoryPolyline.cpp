@@ -3,6 +3,7 @@
 #include "TrajectoryPolyline.h"
 
 #include "Common/CameraManager.h"
+#include "Common/MemoryTracker.h"
 #include "RenderingCore/BGFXRenderingBackend.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RenderingCore/GLFWDisplayWindowHandler.h"
@@ -197,6 +198,7 @@ void AppendDashedStrips(const TrajectoryPolyline& line, const Camera& camera, fl
 
 void SubmitTrajectoryPolylines(const std::vector<TrajectoryPolyline>& polylines)
 {
+    MemoryCategoryScope scope(MemoryCategory::Trajectory);
     SCOPED_PROFILE(SubmitTrajectoryPolylines);
 
     bool bAny = false;

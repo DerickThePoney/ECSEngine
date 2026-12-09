@@ -3,6 +3,8 @@
 #include "GameScenarioUpdater.h"
 
 #include "Application/SceneScenario.h"
+#include "CircularBuildingGrid.h"
+#include "ColonyMousePolicyManager.h"
 #include "Common/CameraManager.h"
 #include "Common/GenericMessageManager.h"
 #include "Common/ResourceHandle.h"
@@ -10,15 +12,14 @@
 #include "Common/TimeManager.h"
 #include "ECSCore/AdjustableDebugParameters.h"
 #include "ECSCore/WorldManager.h"
-#include "CircularBuildingGrid.h"
-#include "EnergySystem.h"
-#include "ColonyMousePolicyManager.h"
-#include "ResourceManager.h"
-#include "ImGuiTools/ResourceCacheDebug.h"
 #include "ECSGameplay_Common/NavMeshPathfindingManager.h"
+#include "ECSGameplay_Common/PhysicsJointSpawner.h"
+#include "ECSGameplay_Common/SaveLoadManager.h"
+#include "ECSGameplay_Common/SelectionManager.h"
+#include "EnergySystem.h"
+#include "ImGuiTools/ResourceCacheDebug.h"
 #include "Physics/PhysicsAPI.h"
 #include "Physics/PhysicsEngine.h"
-#include "ECSGameplay_Common/PhysicsJointSpawner.h"
 #include "Rendering/FinalCombinePass.h"
 #include "Rendering/GameRenderer.h"
 #include "RenderingCore/BGFXRenderingBackend.h"
@@ -28,8 +29,7 @@
 #include "RenderingCore/ImguiRenderer.h"
 #include "RenderingCore/MaterialManager.h"
 #include "RenderingCore/RenderPass.h"
-#include "ECSGameplay_Common/SaveLoadManager.h"
-#include "ECSGameplay_Common/SelectionManager.h"
+#include "ResourceManager.h"
 #include "UICore/RMLUIManager.h"
 
 namespace ECSEngine
@@ -78,6 +78,7 @@ void GameScenarioUpdater::SaveLoad(Chunk& parChunk)
 
 void GameScenarioUpdater::Initialise()
 {
+    MemoryCategoryScope scope(MemoryCategory::SceneLoad);
     Rendering::GameRenderer::CreateIFP();
     Rendering::GameRenderer::Instance().Initialise();
 
@@ -154,6 +155,7 @@ void GameScenarioUpdater::Destroy()
 
 void GameScenarioUpdater::RealtimeUpdate()
 {
+    MemoryCategoryScope scope(MemoryCategory::Gameplay);
     SCOPED_PROFILE(GameScenarioUpdater_RealtimeUpdate);
     FCameraMoverSystem.Update();
 
@@ -172,6 +174,7 @@ void GameScenarioUpdater::RealtimeUpdate()
 
 void GameScenarioUpdater::GameplayUpdate()
 {
+    MemoryCategoryScope scope(MemoryCategory::Gameplay);
     {
         SCOPED_PROFILE(GameScenarioUpdater_GameplayUpdate);
 
@@ -205,6 +208,7 @@ void GameScenarioUpdater::GameplayUpdate()
 
 void GameScenarioUpdater::UIUpdate()
 {
+    MemoryCategoryScope scope(MemoryCategory::UI);
     {
         SCOPED_PROFILE(GameScenarioUpdater_UIUpdate_MousePolicies);
         ColonyMousePolicyManager::Instance().Update();
@@ -224,6 +228,7 @@ void GameScenarioUpdater::UIUpdate()
 void GameScenarioUpdater::DebugRender()
 {
 #ifdef WITH_VISUAL_DEBUG
+    MemoryCategoryScope scope(MemoryCategory::Render);
     {
         SCOPED_PROFILE(GameScenarioUpdater_DebugUpdate);
         Rendering::ImGUI::SetImGuiContext(Rendering::RenderPassId::IMGUI_DEBUG_PASS);
@@ -268,6 +273,7 @@ void GameScenarioUpdater::DebugRender()
 
 void GameScenarioUpdater::Render()
 {
+    MemoryCategoryScope scope(MemoryCategory::Render);
     {
         SCOPED_PROFILE(GameScenarioUpdater_Feedback);
         FColonyFeedbackSystem.Update();
@@ -305,6 +311,7 @@ void GameScenarioUpdater::EndUpdate()
 
 void GameScenarioUpdater::SetScenario(const std::string& parScenarioFile, bool bForceReload /*= false*/)
 {
+    MemoryCategoryScope scope(MemoryCategory::SceneLoad);
     FScenarioFileName = parScenarioFile;
     AssertRelease(FScenario == nullptr);
     Resource r(parScenarioFile);

@@ -2,6 +2,7 @@
 
 #include "RocketTrajectoryDrawerSystem.h"
 
+#include "Common/MemoryTracker.h"
 #include "Common/TimeManager.h"
 #include "ECSCore/ModuleAccessor.h"
 #include "ECSCore/WorldIds.h"
@@ -365,7 +366,7 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
             return;
 
         currentFrameOrigin = parentNow;
-        currentFrameLine = TrajectoryPolyline{};
+        currentFrameLine = TrajectoryPolyline{ };
         currentFrameLine.FColor = line.FColor;
         currentFrameLine.FbClosed = false;
         currentFrameLine.FbDashed = bDashed;
@@ -423,7 +424,7 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
         line.FbClosed = false;
         FinishLeg();
 
-        line = TrajectoryPolyline{};
+        line = TrajectoryPolyline{ };
         line.FColor = LegColor(cursor.Leg);
         line.FbClosed = false;
         line.FbDashed = bDashed;
@@ -436,12 +437,7 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
 }
 } // namespace
 
-bool FindCoastPosition(const std::vector<TrajectoryPolyline>& polylines,
-      double time,
-      vec3& outPosition,
-      vec3* outVelocity,
-      EntityId* outParent,
-      vec3* outLegOrigin)
+bool FindCoastPosition(const std::vector<TrajectoryPolyline>& polylines, double time, vec3& outPosition, vec3* outVelocity, EntityId* outParent, vec3* outLegOrigin)
 {
     if (time < 0.0)
         return false;
@@ -572,6 +568,7 @@ bool RocketTrajectoryDrawerSystem::BuiltOnPreviousFrame() const
 
 void RocketTrajectoryDrawerSystem::Build()
 {
+    MemoryCategoryScope scope(MemoryCategory::Trajectory);
     SCOPED_PROFILE(RocketTrajectory_Build);
 
     FPolylines.clear();
