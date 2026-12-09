@@ -16,14 +16,14 @@ namespace ECSEngine
 static constexpr u32 SoundWrapperPoolChunkSize = 128;
 struct MASoundWrapper
 {
-    DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(MASoundWrapper, SoundWrapperPoolChunkSize);
+    DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(MASoundWrapper, SoundWrapperPoolChunkSize, MemoryCategory::Audio);
 
 public:
     ~MASoundWrapper() { ma_sound_uninit(&FSound); }
     ma_sound FSound;
 };
 
-IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(MASoundWrapper, SoundWrapperPoolChunkSize);
+IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(MASoundWrapper, SoundWrapperPoolChunkSize, MemoryCategory::Audio);
 
 class MiniAudioSoundEngine final : public ISoundEngine
 {

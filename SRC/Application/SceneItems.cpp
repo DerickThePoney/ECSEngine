@@ -7,7 +7,7 @@
 
 namespace ECSEngine
 {
-IMPLEMENT_POOL_ALLOCATED(BaseSceneItem);
+IMPLEMENT_POOL_ALLOCATED(BaseSceneItem, MemoryCategory::SceneLoad);
 
 BaseSceneItem::BaseSceneItem()
     : FName("Scene Item")

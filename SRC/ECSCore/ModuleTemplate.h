@@ -76,7 +76,7 @@ private:
 };
 
 #define DECLARE_MODULE_TEMPLATE(TYPE, TEMPLATE)                                                                                                                                    \
-    DECLARE_POOL_ALLOCATED(TEMPLATE);                                                                                                                                              \
+    DECLARE_POOL_ALLOCATED(TEMPLATE, MemoryCategory::ECS);                                                                                                                                              \
                                                                                                                                                                                    \
 public:                                                                                                                                                                            \
     using parent_type = ModuleTemplate;                                                                                                                                            \
@@ -87,7 +87,7 @@ public:                                                                         
     static const u32 StaticGetId() { return ECSEngine::ModuleTraits<TYPE>::GetModuleId(); }
 
 #define IMPLEMENT_MODULE_TEMPLATE(TYPE, TEMPLATE)                                                                                                                                  \
-    IMPLEMENT_POOL_ALLOCATED(TEMPLATE);                                                                                                                                            \
+    IMPLEMENT_POOL_ALLOCATED(TEMPLATE, MemoryCategory::ECS);                                                                                                                                            \
     ModuleTemplate* CreateTemplate##TEMPLATE() { return TEMPLATE::CreateTemplate(); }                                                                                              \
     static bool gRegister_##TEMPLATE = EntityTemplateManagerMethods::RegisterTemplateFactory(ECSEngine::ModuleTraits<TYPE>::GetModuleId(), &CreateTemplate##TEMPLATE);
 

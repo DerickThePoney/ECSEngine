@@ -8,7 +8,7 @@ namespace ECSEngine
 {
 namespace UI
 {
-IMPLEMENT_POOL_ALLOCATED_INTERNAL(RmlFileInterface, InternalFileHandle);
+IMPLEMENT_POOL_ALLOCATED_INTERNAL(RmlFileInterface, InternalFileHandle, MemoryCategory::UI);
 
 Rml::FileHandle RmlFileInterface::Open(const Rml::String& path)
 {

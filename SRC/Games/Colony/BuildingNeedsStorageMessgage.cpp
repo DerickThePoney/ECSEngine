@@ -4,5 +4,5 @@
 
 namespace ECSEngine
 {
-IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(BuildingNeedsStorageMessage, BuildingNeedsStorageMessage::PoolSize);
+IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(BuildingNeedsStorageMessage, BuildingNeedsStorageMessage::PoolSize, MemoryCategory::Gameplay);
 }

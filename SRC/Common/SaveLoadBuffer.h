@@ -7,7 +7,7 @@ namespace SavingSystem
 {
 class Buffer
 {
-    DECLARE_POOL_ALLOCATED(Buffer);
+    DECLARE_POOL_ALLOCATED(Buffer, MemoryCategory::SceneLoad);
 
 public:
     void WriteData(u32 parId, u32 parSize, u8* parData);

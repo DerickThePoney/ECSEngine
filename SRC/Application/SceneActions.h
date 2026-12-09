@@ -100,7 +100,7 @@ private:
 #include "SceneActionIds.h"
 
 #define DECLARE_SCENE_ACTION(TYPE, PARENT_TYPE)                                                                                                                                    \
-    DECLARE_POOL_ALLOCATED(TYPE);                                                                                                                                                  \
+    DECLARE_POOL_ALLOCATED(TYPE, MemoryCategory::SceneLoad);                                                                                                                                                  \
     using parent_type = PARENT_TYPE;                                                                                                                                               \
                                                                                                                                                                                    \
 public:                                                                                                                                                                            \
@@ -108,6 +108,6 @@ public:                                                                         
     const std::string GetTypeName() const override { return #TYPE; }
 
 #define IMPLEMENT_SCENE_ACTION(TYPE)                                                                                                                                               \
-    IMPLEMENT_POOL_ALLOCATED(TYPE);                                                                                                                                                \
+    IMPLEMENT_POOL_ALLOCATED(TYPE, MemoryCategory::SceneLoad);                                                                                                                                                \
     ISceneAction* CreateAction##TYPE() { return new TYPE; }                                                                                                                        \
     static bool registered##TYPE = SceneActionManagement::RegisterSceneActionFactory(TYPE::GetSceneActionTypeId(), &CreateAction##TYPE);

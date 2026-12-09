@@ -10,7 +10,7 @@ namespace ECSEngine
 
 class BaseSceneItem
 {
-    DECLARE_POOL_ALLOCATED(BaseSceneItem);
+    DECLARE_POOL_ALLOCATED(BaseSceneItem, MemoryCategory::SceneLoad);
 
 public:
     BaseSceneItem();

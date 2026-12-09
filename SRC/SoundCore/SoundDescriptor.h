@@ -6,7 +6,7 @@ namespace ECSEngine
 {
 struct SoundDescriptor
 {
-    DECLARE_POOL_ALLOCATED(SoundDescriptor);
+    DECLARE_POOL_ALLOCATED(SoundDescriptor, MemoryCategory::Audio);
 
 public:
     void DrawInEditor();

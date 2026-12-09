@@ -49,7 +49,7 @@ private:
 template<typename T>
 class GenericMessageImplem : public GenericMessage
 {
-    TEMPLATE_POOL_ALLOCATED(GenericMessageImplem, T);
+    TEMPLATE_POOL_ALLOCATED(GenericMessageImplem, T, MemoryCategory::Gameplay);
 
 public:
     GenericMessageImplem(u32 parId, void* parMessageDataToStealOwnershipOf)

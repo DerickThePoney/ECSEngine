@@ -7,7 +7,7 @@ namespace ECSEngine
 struct ConstructBuildingMessage
 {
     static constexpr u32 PoolSize = 32;
-    DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(ConstructBuildingMessage, PoolSize);
+    DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(ConstructBuildingMessage, PoolSize, MemoryCategory::Gameplay);
 
 public:
     std::string FTemplateName;

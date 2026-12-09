@@ -7,7 +7,7 @@
 
 namespace ECSEngine
 {
-IMPLEMENT_POOL_ALLOCATED(SoundDescriptor);
+IMPLEMENT_POOL_ALLOCATED(SoundDescriptor, MemoryCategory::Audio);
 
 void SoundDescriptor::DrawInEditor()
 {

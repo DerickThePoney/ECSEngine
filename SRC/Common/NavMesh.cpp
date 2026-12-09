@@ -9,9 +9,9 @@ namespace ECSEngine
 {
 namespace Navigation
 {
-IMPLEMENT_POOL_ALLOCATED(NavMeshVertex);
-IMPLEMENT_POOL_ALLOCATED(NavMeshEdge);
-IMPLEMENT_POOL_ALLOCATED(NavMeshFace);
+IMPLEMENT_POOL_ALLOCATED(NavMeshVertex, MemoryCategory::Gameplay);
+IMPLEMENT_POOL_ALLOCATED(NavMeshEdge, MemoryCategory::Gameplay);
+IMPLEMENT_POOL_ALLOCATED(NavMeshFace, MemoryCategory::Gameplay);
 
 void NavMesh::Initialize(VerticesDataBase&& parVertices,
       EdgesDataBase&& parEdges,
