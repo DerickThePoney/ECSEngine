@@ -10,7 +10,7 @@ namespace Physics
 
 struct DistanceJointState
 {
-    DECLARE_POOL_ALLOCATED(DistanceJointState);
+    DECLARE_POOL_ALLOCATED(DistanceJointState, MemoryCategory::Physics);
 
 public:
     DistanceJoint* Joint = nullptr;

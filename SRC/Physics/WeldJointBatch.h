@@ -12,7 +12,7 @@ namespace Physics
 // Angular fields lock the three rotational degrees of freedom, with no cone and no motor.
 struct WeldJointState
 {
-    DECLARE_POOL_ALLOCATED(WeldJointState);
+    DECLARE_POOL_ALLOCATED(WeldJointState, MemoryCategory::Physics);
 
 public:
     WeldJoint* Joint = nullptr;

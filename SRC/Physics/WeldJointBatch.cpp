@@ -12,7 +12,7 @@ namespace ECSEngine
 namespace Physics
 {
 
-IMPLEMENT_POOL_ALLOCATED(WeldJointState);
+IMPLEMENT_POOL_ALLOCATED(WeldJointState, MemoryCategory::Physics);
 
 void WeldJointBatch::Initialize(Island* /*island*/)
 {
@@ -98,10 +98,7 @@ void WeldJointBatch::PreSolve(Island* island, float dt)
         S.angularM_eff.y = angularMeff(S.e1);
         S.angularM_eff.z = angularMeff(S.e2);
 
-        auto angularBias = [](float C, float parDT) -> float
-        {
-            return (fabsf(C) < JOINT_ANGULAR_SLOP) ? 0.f : (JOINT_BAUMGARTE / parDT) * C;
-        };
+        auto angularBias = [](float C, float parDT) -> float { return (fabsf(C) < JOINT_ANGULAR_SLOP) ? 0.f : (JOINT_BAUMGARTE / parDT) * C; };
         S.angularBias.x = angularBias(S.angularC.x, dt);
         S.angularBias.y = angularBias(S.angularC.y, dt);
         S.angularBias.z = angularBias(S.angularC.z, dt);

@@ -20,7 +20,7 @@ struct ContactPointState
 
 struct ContactState
 {
-    DECLARE_POOL_ALLOCATED(ContactState);
+    DECLARE_POOL_ALLOCATED(ContactState, MemoryCategory::Physics);
 
 public:
     ContactPointState ContactPoints[8];

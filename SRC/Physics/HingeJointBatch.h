@@ -10,7 +10,7 @@ namespace Physics
 
 struct HingeJointState
 {
-    DECLARE_POOL_ALLOCATED(HingeJointState);
+    DECLARE_POOL_ALLOCATED(HingeJointState, MemoryCategory::Physics);
 
 public:
     HingeJoint* Joint = nullptr;

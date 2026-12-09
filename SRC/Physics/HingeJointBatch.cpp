@@ -12,7 +12,7 @@ namespace ECSEngine
 namespace Physics
 {
 
-IMPLEMENT_POOL_ALLOCATED(HingeJointState);
+IMPLEMENT_POOL_ALLOCATED(HingeJointState, MemoryCategory::Physics);
 
 void HingeJointBatch::Initialize(Island* /*island*/)
 {

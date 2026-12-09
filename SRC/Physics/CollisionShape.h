@@ -16,7 +16,7 @@ std::string GetName(ECollisionShape shapeType);
 
 struct CollisionShape
 {
-    DECLARE_POOL_ALLOCATED(CollisionShape)
+    DECLARE_POOL_ALLOCATED(CollisionShape, MemoryCategory::Physics)
 public:
     CollisionShape() = default;
 

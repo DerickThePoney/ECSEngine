@@ -12,7 +12,7 @@ namespace ECSEngine
 namespace Physics
 {
 
-IMPLEMENT_POOL_ALLOCATED(DistanceJointState);
+IMPLEMENT_POOL_ALLOCATED(DistanceJointState, MemoryCategory::Physics);
 
 void DistanceJointBatch::Initialize(Island* /*island*/)
 {

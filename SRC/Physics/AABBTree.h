@@ -9,7 +9,7 @@ namespace Physics
 struct RigidBody;
 struct AABBNode
 {
-    DECLARE_POOL_ALLOCATED(AABBNode);
+    DECLARE_POOL_ALLOCATED(AABBNode, MemoryCategory::Physics);
 
 public:
     AABB3f FAABB;

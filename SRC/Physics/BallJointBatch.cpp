@@ -12,7 +12,7 @@ namespace ECSEngine
 namespace Physics
 {
 
-IMPLEMENT_POOL_ALLOCATED(BallJointState);
+IMPLEMENT_POOL_ALLOCATED(BallJointState, MemoryCategory::Physics);
 
 void BallJointBatch::Initialize(Island* /*island*/)
 {

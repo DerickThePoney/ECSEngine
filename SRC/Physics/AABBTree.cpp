@@ -24,7 +24,7 @@ namespace ECSEngine
 {
 namespace Physics
 {
-IMPLEMENT_POOL_ALLOCATED(AABBNode);
+IMPLEMENT_POOL_ALLOCATED(AABBNode, MemoryCategory::Physics);
 
 AABBTree::~AABBTree()
 {

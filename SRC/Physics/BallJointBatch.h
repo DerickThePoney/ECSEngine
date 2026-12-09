@@ -10,7 +10,7 @@ namespace Physics
 
 struct BallJointState
 {
-    DECLARE_POOL_ALLOCATED(BallJointState);
+    DECLARE_POOL_ALLOCATED(BallJointState, MemoryCategory::Physics);
 
 public:
     BallJoint* Joint = nullptr;
