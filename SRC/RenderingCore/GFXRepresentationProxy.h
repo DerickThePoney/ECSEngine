@@ -7,7 +7,7 @@ namespace Rendering
 {
 class GFXRepresentationProxy
 {
-    DECLARE_POOL_ALLOCATED(GFXRepresentationProxy);
+    DECLARE_POOL_ALLOCATED(GFXRepresentationProxy, MemoryCategory::Render);
 
 public:
     GFXRepresentationProxy();

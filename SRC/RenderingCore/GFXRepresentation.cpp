@@ -16,7 +16,7 @@ namespace ECSEngine
 {
 namespace Rendering
 {
-IMPLEMENT_POOL_ALLOCATED(GFXRepresentation);
+IMPLEMENT_POOL_ALLOCATED(GFXRepresentation, MemoryCategory::Render);
 GFXRepresentation::GFXRepresentation(const u32 parId)
     : FId(parId)
 {

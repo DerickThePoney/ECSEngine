@@ -6,7 +6,7 @@ namespace ECSEngine
 {
 namespace Rendering
 {
-IMPLEMENT_POOL_ALLOCATED(GFXSelectable);
+IMPLEMENT_POOL_ALLOCATED(GFXSelectable, MemoryCategory::Render);
 
 void GFXSelectable::Init(bool parSelectable)
 {

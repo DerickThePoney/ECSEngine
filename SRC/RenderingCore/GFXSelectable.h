@@ -7,7 +7,7 @@ namespace Rendering
 {
 class GFXSelectable
 {
-    DECLARE_POOL_ALLOCATED(GFXSelectable);
+    DECLARE_POOL_ALLOCATED(GFXSelectable, MemoryCategory::Render);
 
 public:
     void Init(bool parSelectable);

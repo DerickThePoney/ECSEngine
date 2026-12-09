@@ -8,7 +8,7 @@ namespace Rendering
 {
 class VisualModel
 {
-    DECLARE_POOL_ALLOCATED(VisualModel);
+    DECLARE_POOL_ALLOCATED(VisualModel, MemoryCategory::Render);
 
 public:
     void Init(const std::string& parMaterialFile, bool parIsMutipass, const std::string& parMeshFile);

@@ -93,7 +93,7 @@ void MultiPassProgram::InitialisePrograms()
 //----------------------------------------------------------------
 //          MaterialInstanceDescriptor
 //----------------------------------------------------------------
-IMPLEMENT_POOL_ALLOCATED(MaterialInstance);
+IMPLEMENT_POOL_ALLOCATED(MaterialInstance, MemoryCategory::Render);
 
 MaterialInstance::MaterialInstance(const Program* const parProgram, const MaterialDescriptor* const parMaterialDescriptor)
     : RefCountedObject()
@@ -165,7 +165,7 @@ void MaterialInstance::SetFreeFormSamplerUniform(const std::string& parUniformNa
 //----------------------------------------------------------------
 //          MultiPassMaterialInstance
 //----------------------------------------------------------------
-IMPLEMENT_POOL_ALLOCATED(MultiPassMaterialInstance);
+IMPLEMENT_POOL_ALLOCATED(MultiPassMaterialInstance, MemoryCategory::Render);
 
 MultiPassMaterialInstance::MultiPassMaterialInstance(const MultiPassProgram* const parProgram, const MultiPassMaterialDescriptor* const parMaterialDescriptor)
     : RefCountedObject()

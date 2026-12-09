@@ -6,7 +6,7 @@ namespace ECSEngine
 {
 namespace Rendering
 {
-IMPLEMENT_POOL_ALLOCATED(GFXRepresentationDescriptor);
+IMPLEMENT_POOL_ALLOCATED(GFXRepresentationDescriptor, MemoryCategory::Render);
 
 void GFXRepresentationDescriptor::DrawInEditor()
 {

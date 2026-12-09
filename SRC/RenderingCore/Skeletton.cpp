@@ -6,9 +6,9 @@ namespace ECSEngine
 {
 namespace Rendering
 {
-IMPLEMENT_POOL_ALLOCATED(SkelettonJoint);
-IMPLEMENT_POOL_ALLOCATED(Skeletton);
-IMPLEMENT_POOL_ALLOCATED(SkelettonPose);
+IMPLEMENT_POOL_ALLOCATED(SkelettonJoint, MemoryCategory::Render);
+IMPLEMENT_POOL_ALLOCATED(Skeletton, MemoryCategory::Render);
+IMPLEMENT_POOL_ALLOCATED(SkelettonPose, MemoryCategory::Render);
 
 Skeletton::~Skeletton()
 {

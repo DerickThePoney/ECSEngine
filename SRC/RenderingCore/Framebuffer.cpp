@@ -6,7 +6,7 @@ namespace ECSEngine
 namespace Rendering
 {
 
-IMPLEMENT_POOL_ALLOCATED(FramebufferInstance);
+IMPLEMENT_POOL_ALLOCATED(FramebufferInstance, MemoryCategory::Render);
 
 FramebufferInstance::FramebufferInstance(const FramebufferSizeType::Type parSizeType, const uvec2 parSize)
     : FFramebufferSizeType(parSizeType)

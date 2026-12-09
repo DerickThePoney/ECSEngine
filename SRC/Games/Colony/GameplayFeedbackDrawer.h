@@ -14,7 +14,7 @@ struct CircleFeedbackParameters;
 }
 class GameplayFeedbackDrawer : public IFeedbackDrawer, public Singleton<GameplayFeedbackDrawer>
 {
-    DECLARE_POOL_ALLOCATED(GameplayFeedbackDrawer);
+    DECLARE_POOL_ALLOCATED(GameplayFeedbackDrawer, MemoryCategory::Render);
 
 public:
     void Initialise();

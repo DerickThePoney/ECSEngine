@@ -14,7 +14,7 @@ class GFXSelectable;
 struct GFXRepresentationInitialiser;
 class GFXRepresentation
 {
-    DECLARE_POOL_ALLOCATED(GFXRepresentation);
+    DECLARE_POOL_ALLOCATED(GFXRepresentation, MemoryCategory::Render);
 
 public:
     GFXRepresentation(const u32 parId);

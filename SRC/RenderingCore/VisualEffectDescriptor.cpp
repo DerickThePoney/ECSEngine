@@ -4,5 +4,5 @@
 
 namespace ECSEngine
 {
-IMPLEMENT_POOL_ALLOCATED(VisualEffectDescriptor);
+IMPLEMENT_POOL_ALLOCATED(VisualEffectDescriptor, MemoryCategory::Render);
 }

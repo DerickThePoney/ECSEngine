@@ -5,6 +5,6 @@ namespace ECSEngine
 {
 struct VisualEffectDescriptor
 {
-    DECLARE_POOL_ALLOCATED(VisualEffectDescriptor);
+    DECLARE_POOL_ALLOCATED(VisualEffectDescriptor, MemoryCategory::Render);
 };
 } // namespace ECSEngine

@@ -8,7 +8,7 @@ namespace Rendering
 {
 class GFXRepresentationDescriptor
 {
-    DECLARE_POOL_ALLOCATED(GFXRepresentationDescriptor);
+    DECLARE_POOL_ALLOCATED(GFXRepresentationDescriptor, MemoryCategory::Render);
 
 public:
     const std::string& Name() const { return FName; }

@@ -12,7 +12,7 @@ namespace Rendering
 {
 class GeneratorRotatorOperatorDescriptor : public AbstractGFXOperatorDescriptor
 {
-    DECLARE_POOL_ALLOCATED(GeneratorRotatorOperatorDescriptor);
+    DECLARE_POOL_ALLOCATED(GeneratorRotatorOperatorDescriptor, MemoryCategory::Render);
 
 public:
     GeneratorRotatorOperatorDescriptor()
@@ -34,7 +34,7 @@ private:
     float FRotationSpeed = 0.f;
 };
 
-IMPLEMENT_POOL_ALLOCATED(GeneratorRotatorOperatorDescriptor);
+IMPLEMENT_POOL_ALLOCATED(GeneratorRotatorOperatorDescriptor, MemoryCategory::Render);
 
 void GeneratorRotatorOperatorDescriptor::VirtualDrawInEditor()
 {
@@ -47,7 +47,7 @@ REGISTER_OPERATOR_FACTORY(GeneratorRotatorOperatorDescriptor);
 
 class GeneratorRotatorOperator : public AbstractGFXOperator
 {
-    DECLARE_POOL_ALLOCATED(GeneratorRotatorOperator);
+    DECLARE_POOL_ALLOCATED(GeneratorRotatorOperator, MemoryCategory::Render);
 
 public:
     GeneratorRotatorOperator(const GeneratorRotatorOperatorDescriptor* parDescriptor)
@@ -90,7 +90,7 @@ void GeneratorRotatorOperator::ApplyChangesOnMesh(const GFXMessage& parMessages,
     parSkelettonPose->SetDirty();
 }
 
-IMPLEMENT_POOL_ALLOCATED(GeneratorRotatorOperator);
+IMPLEMENT_POOL_ALLOCATED(GeneratorRotatorOperator, MemoryCategory::Render);
 
 } // namespace Rendering
 } // namespace ECSEngine

@@ -35,7 +35,7 @@ protected:
 //----------------------------------------------------------------
 class DrawCommandBuffer
 {
-    DECLARE_POOL_ALLOCATED(DrawCommandBuffer);
+    DECLARE_POOL_ALLOCATED(DrawCommandBuffer, MemoryCategory::Render);
 
 public:
     DrawCommandBuffer(const u16 parViewId);

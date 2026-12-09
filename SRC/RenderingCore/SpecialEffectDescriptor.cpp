@@ -7,7 +7,7 @@
 
 namespace ECSEngine
 {
-IMPLEMENT_POOL_ALLOCATED(SpecialEffectDescriptor);
+IMPLEMENT_POOL_ALLOCATED(SpecialEffectDescriptor, MemoryCategory::Render);
 
 void SpecialEffectDescriptor::DrawInEditor()
 {

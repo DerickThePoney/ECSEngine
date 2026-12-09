@@ -8,7 +8,7 @@ namespace Rendering
 {
 class Carrier
 {
-    DECLARE_POOL_ALLOCATED(Carrier);
+    DECLARE_POOL_ALLOCATED(Carrier, MemoryCategory::Render);
 
 public:
     Carrier() { }

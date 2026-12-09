@@ -12,7 +12,7 @@ namespace Rendering
 //----------------------------------------------------------------
 //          ProgramDescriptor
 //----------------------------------------------------------------
-IMPLEMENT_POOL_ALLOCATED(ProgramDescriptor);
+IMPLEMENT_POOL_ALLOCATED(ProgramDescriptor, MemoryCategory::Render);
 ProgramDescriptor::ProgramDescriptor()
     : RefCountedObject()
 {
@@ -39,7 +39,7 @@ bool ProgramDescriptor::UsesUniformOfType(const std::string& parName, bgfx::Unif
 //----------------------------------------------------------------
 //          ProgramDescriptorV2
 //----------------------------------------------------------------
-IMPLEMENT_POOL_ALLOCATED(MultiPassProgramDescriptor);
+IMPLEMENT_POOL_ALLOCATED(MultiPassProgramDescriptor, MemoryCategory::Render);
 MultiPassProgramDescriptor::MultiPassProgramDescriptor()
     : RefCountedObject()
 {
@@ -256,7 +256,7 @@ bool MultiPassProgramDescriptor::UsesUniformOfType(const std::string& parName, b
 //----------------------------------------------------------------
 //          MaterialDescriptor
 //----------------------------------------------------------------
-IMPLEMENT_POOL_ALLOCATED(MaterialDescriptor);
+IMPLEMENT_POOL_ALLOCATED(MaterialDescriptor, MemoryCategory::Render);
 MaterialDescriptor::MaterialDescriptor()
     : RefCountedObject()
 {
@@ -269,7 +269,7 @@ MaterialDescriptor::~MaterialDescriptor()
 //----------------------------------------------------------------
 //          MutiPassMaterialDescriptor
 //----------------------------------------------------------------
-IMPLEMENT_POOL_ALLOCATED(MultiPassMaterialDescriptor);
+IMPLEMENT_POOL_ALLOCATED(MultiPassMaterialDescriptor, MemoryCategory::Render);
 MultiPassMaterialDescriptor::MultiPassMaterialDescriptor()
     : RefCountedObject()
 {

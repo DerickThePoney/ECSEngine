@@ -7,7 +7,7 @@ namespace Rendering
 {
 struct SkelettonJoint
 {
-    DECLARE_POOL_ALLOCATED(SkelettonJoint);
+    DECLARE_POOL_ALLOCATED(SkelettonJoint, MemoryCategory::Render);
 
 public:
     mat4 InvBindPose = mat4::Identity();
@@ -18,7 +18,7 @@ public:
 
 class Skeletton
 {
-    DECLARE_POOL_ALLOCATED(Skeletton);
+    DECLARE_POOL_ALLOCATED(Skeletton, MemoryCategory::Render);
 
 public:
     ~Skeletton();
@@ -38,7 +38,7 @@ private:
 
 class SkelettonPose
 {
-    DECLARE_POOL_ALLOCATED(SkelettonPose);
+    DECLARE_POOL_ALLOCATED(SkelettonPose, MemoryCategory::Render);
 
 public:
     SkelettonPose(const Skeletton* parSkeletton)
