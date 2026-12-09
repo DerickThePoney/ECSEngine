@@ -4,6 +4,8 @@
 
 #include "CallStack.h"
 
+#include <cstdio>
+
 // clang-format off
 #include <windows.h>
 #include <dbghelp.h>
@@ -181,16 +183,15 @@ u32 LiveBlocksMallocMap::ReportLeaksSize()
         if (SymFromAddr(process, addr, &displacement, symbol) && symbol->Name != nullptr)
             name = symbol->Name;
 
-        std::cout << group.TotalSize << " bytes  x" << group.Count << "  " << name;
+        std::fprintf(stderr, "%u bytes  x%u  %s", group.TotalSize, group.Count, name);
         if (SymGetLineFromAddr64(process, addr, &lineDisplacement, &lineInfo) && lineInfo.FileName != nullptr)
-            std::cout << "  " << lineInfo.FileName << ":" << lineInfo.LineNumber;
+            std::fprintf(stderr, "  %s:%lu\n", lineInfo.FileName, lineInfo.LineNumber);
         else
-            std::cout << "  " << group.RetAddr;
-        std::cout << std::endl;
+            std::fprintf(stderr, "  %p\n", group.RetAddr);
     }
 
     if (droppedBytes != 0)
-        std::cout << droppedBytes << " bytes from callers past the cap" << std::endl;
+        std::fprintf(stderr, "%u bytes from callers past the cap\n", droppedBytes);
 
     return Result;
 }

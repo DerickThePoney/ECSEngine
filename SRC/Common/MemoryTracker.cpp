@@ -2,6 +2,8 @@
 
 #include "MemoryTracker.h"
 
+
+#include <cstdio>
 #include <new>
 
 namespace ECSEngine
@@ -59,9 +61,15 @@ void MemoryTracker::Free(void* Ptr)
 void MemoryTracker::ReportAllocationIssues()
 {
     u32 LeakedAllocationSize = FAllocationMap.ReportLeaksSize();
-    FDepth++;
-    AssertReleaseMsg(LeakedAllocationSize == 0, std::format("Leaked Allocations !! Size: {}", LeakedAllocationSize).c_str());
-    FDepth--;
+#ifndef ABSOLUTELY_NOT_ASSERT
+    if (LeakedAllocationSize != 0)
+    {
+        std::fprintf(stderr, "Leaked Allocations !! Size: %u\n", LeakedAllocationSize);
+        __debugbreak();
+    }
+#else
+    (void)LeakedAllocationSize;
+#endif
 }
 
 thread_local int GRetainedDepth = 0;
