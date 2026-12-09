@@ -151,6 +151,7 @@ void MemoryTracker::Free(void* Ptr)
 
 void MemoryTracker::ReportAllocationIssues()
 {
+#ifdef ENABLE_MEMORY_TRACKING
     u32 LeakedAllocationSize = FAllocationMap.ReportLeaksSize();
 #ifndef ABSOLUTELY_NOT_ASSERT
     if (LeakedAllocationSize != 0)
@@ -160,6 +161,7 @@ void MemoryTracker::ReportAllocationIssues()
     }
 #else
     (void)LeakedAllocationSize;
+#endif
 #endif
 }
 
@@ -179,6 +181,8 @@ bool MemoryTracker::RetainedCapacityActive()
 }
 
 } // namespace ECSEngine
+
+#ifdef ENABLE_MEMORY_TRACKING
 
 void* operator new(std::size_t count)
 {
@@ -213,3 +217,5 @@ void operator delete[](void* ptr, std::size_t) noexcept
 {
     ECSEngine::MemoryTracker::Instance().Free(ptr);
 }
+
+#endif
