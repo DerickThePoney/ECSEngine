@@ -9,12 +9,18 @@
 #define SCOPED_PROFILE_SIMPLE ZoneScoped;
 #define FRAME_END FrameMark;
 
+#define ALLOCN(ptr, size, name) TracyAllocNS(ptr, size, 16, name);
+#define FREEN(ptr, name) TracyFreeNS(ptr, 16, name);
+
 #else
 
 #define SCOPED_PROFILE(NAME)
 #define SCOPED_PROFILE_CLASS(CLASS, METHOD)
 #define SCOPED_PROFILE_SIMPLE
 #define FRAME_END
+
+#define ALLOCN(ptr, size, name)
+#define FREEN(ptr, name)
 #endif
 
 namespace ECSEngine
