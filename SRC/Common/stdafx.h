@@ -23,6 +23,7 @@
 #include "Delegate.h"
 #include "Macros.h"
 #include "MathIncludes.h"
+#include "MemoryCategories.h"
 #include "Profiling.h"
 #include "Serialization.h"
 #include "Types.h"
