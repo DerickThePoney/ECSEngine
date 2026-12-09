@@ -79,6 +79,7 @@ void RenderingLoader::VirtualShutdown()
 
     Rendering::ImGUI::Shutdown();
 
+    GFXKeyHelper::Destroy();
     Rendering::MeshManager::Destroy();
 
     Rendering::MaterialManager::Shutdown();

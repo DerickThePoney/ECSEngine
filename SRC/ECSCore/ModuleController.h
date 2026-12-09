@@ -13,6 +13,7 @@ class IModuleController
     DECLARE_VIRTUAL_SAVELOAD_ABILITIES();
 
 public:
+    virtual ~IModuleController() = default;
     virtual void Lock() = 0;
     virtual void Unlock() = 0;
     virtual bool IsLocked() const = 0;

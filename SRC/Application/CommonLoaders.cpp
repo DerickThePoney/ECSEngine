@@ -10,6 +10,7 @@
 #include "Common/ResourceHandle.h"
 #include "Common/TimeManager.h"
 #include "ECSGameplay_Common/SaveLoadManager.h"
+#include "SceneActionManagement.h"
 #include "SceneManager.h"
 
 namespace ECSEngine
@@ -32,7 +33,10 @@ void LoadInitialiseSubLoaders::VirtualShutdown()
 {
     ILoader::VirtualShutdown();
 
-    reverseforeachitem(subLoader, FSubLoaders) { subLoader->Shutdown(); }
+    reverseforeachitem(subLoader, FSubLoaders)
+    {
+        subLoader->Shutdown();
+    }
     FSubLoaders.clear();
 }
 
@@ -83,6 +87,7 @@ void LoaderInitialiseCommonResources::VirtualShutdown()
     CameraManager::Destroy();
     TimeManager::End();
     ECSEngine::Logger::ShutdownLogger();
+    SceneActionManagement::DestroySceneActionManager();
 }
 
 } // namespace ECSEngine
