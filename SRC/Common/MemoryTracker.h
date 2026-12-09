@@ -4,6 +4,13 @@
 
 namespace ECSEngine
 {
+struct MemoryCategoryTracker
+{
+    u32 LiveBytes = 0;
+    u32 LiveCount = 0;
+    u32 RetainedBytes = 0;
+};
+
 class MemoryTracker
 {
 public:
@@ -22,18 +29,14 @@ public:
     static void PopCategory();
     static MemoryCategory ActiveCategory();
 
+    static void CopyCategoryTotals(MemoryCategoryTracker* outTotals, u32 count);
+    static const char* CategoryName(u32 index);
+
 private:
     void ReportAllocationIssues();
 
 private:
     LiveBlocksMallocMap FAllocationMap;
-};
-
-struct MemoryCategoryTracker
-{
-    u32 LiveBytes = 0;
-    u32 LiveCount = 0;
-    u32 RetainedBytes = 0;
 };
 
 struct RetainedCapacityScope

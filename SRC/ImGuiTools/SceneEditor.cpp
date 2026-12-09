@@ -17,6 +17,7 @@
 #include "GameRulesEditor.h"
 #include "InputDebug.h"
 #include "LoggerGUI.h"
+#include "MemoryTrackerWindow.h"
 #include "PhysicsCollisionPresetEditor.h"
 #include "PhysicsConfigurationEditor.h"
 #include "RenderingCore/BGFXRenderingBackend.h"
@@ -63,6 +64,7 @@ void MainMenuBar(WindowsToShow& options, vec2& parOutMenuBarHeight, IOScene& par
             ImGui::MenuItem("Picking debug", NULL, &options.showPickingDebug);
             ImGui::Separator();
             ImGui::MenuItem("BGFX statistics", NULL, &options.showBGFXStatistics);
+            ImGui::MenuItem("Memory", NULL, &options.showMemory);
             ImGui::Separator();
             ImGui::MenuItem("Resource cache debug", NULL, &options.showResourceCache);
             ImGui::EndMenu();
@@ -362,6 +364,9 @@ void DrawSceneEditorMainMenu(SceneScenario* parScene, WindowsToShow& parOutWindo
 
     if (parOutWindowsToShow.showBGFXStatistics)
         Rendering::BGFXRenderingBackend::Instance().DrawStats(&parOutWindowsToShow.showBGFXStatistics);
+
+    if (parOutWindowsToShow.showMemory)
+        DrawMemoryTrackerWindow(&parOutWindowsToShow.showMemory);
 
     if (parOutWindowsToShow.showUIStyleEditor)
         UIStyleEditor(&parOutWindowsToShow.showUIStyleEditor);

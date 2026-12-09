@@ -71,6 +71,23 @@ MemoryCategory MemoryTracker::ActiveCategory()
     return GCategoryStack[GCategoryDepth - 1];
 }
 
+void MemoryTracker::CopyCategoryTotals(MemoryCategoryTracker* outTotals, u32 count)
+{
+    if (count > static_cast<u32>(MemoryCategory::LENGTH))
+        count = static_cast<u32>(MemoryCategory::LENGTH);
+
+    std::scoped_lock<std::mutex> guard(kMemCatLock);
+    for (u32 i = 0; i < count; ++i)
+        outTotals[i] = kMemoryCategoryTracker[i];
+}
+
+const char* MemoryTracker::CategoryName(u32 index)
+{
+    if (index >= static_cast<u32>(MemoryCategory::LENGTH))
+        return "";
+    return kMemoryCategoryNames[index];
+}
+
 MemoryTracker& MemoryTracker::Instance()
 {
     static MemoryTracker s_instance;

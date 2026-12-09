@@ -17,6 +17,7 @@
 #include "ECSGameplay_Common/SaveLoadManager.h"
 #include "ECSGameplay_Common/SelectionManager.h"
 #include "EnergySystem.h"
+#include "ImGuiTools/MemoryTrackerWindow.h"
 #include "ImGuiTools/ResourceCacheDebug.h"
 #include "Physics/PhysicsAPI.h"
 #include "Physics/PhysicsEngine.h"
@@ -252,6 +253,13 @@ void GameScenarioUpdater::DebugRender()
         {
             bool dummy = showBGFXDebugs;
             Rendering::BGFXRenderingBackend::Instance().DrawStats(&dummy);
+        }
+
+        ADJUSTABLE_DEBUG_PARAMETER_BOOLEAN(showMemoryTracking, false, "Tracking Window", "Memory");
+        if (showMemoryTracking)
+        {
+            bool dummy = showMemoryTracking;
+            ImGUITools::DrawMemoryTrackerWindow(&dummy);
         }
 
         Pathfinding::Debug(*buffer, handle);

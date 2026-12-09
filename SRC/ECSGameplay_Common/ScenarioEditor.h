@@ -18,6 +18,7 @@ struct WindowsToShow
     bool showPickingDebug = false;
     bool showEditorCameraParameters = false;
     bool showBGFXStatistics = false;
+    bool showMemory = false;
     bool showUIStyleEditor = false;
     bool showGameplayRulesEditor = false;
     bool showTrajectoryDrawEditor = false;

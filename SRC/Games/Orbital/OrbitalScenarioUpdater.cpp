@@ -5,6 +5,7 @@
 #include "Application/SceneScenario.h"
 #include "Common/CameraManager.h"
 #include "Common/MemoryTracker.h"
+#include "ImGuiTools/MemoryTrackerWindow.h"
 #include "Common/Resource.h"
 #include "Common/ResourceCache.h"
 #include "Common/ResourceHandle.h"
@@ -303,6 +304,13 @@ void OrbitalScenarioUpdater::DebugRender()
         {
             bool dummy = showBGFXDebugs;
             Rendering::BGFXRenderingBackend::Instance().DrawStats(&dummy);
+        }
+
+        ADJUSTABLE_DEBUG_PARAMETER_BOOLEAN(showMemoryTracking, false, "Tracking Window", "Memory");
+        if (showMemoryTracking)
+        {
+            bool dummy = showMemoryTracking;
+            ImGUITools::DrawMemoryTrackerWindow(&dummy);
         }
 
         FRocketUIController.DrawDebug(buffer, handle);
