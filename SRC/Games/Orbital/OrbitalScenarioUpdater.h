@@ -1,4 +1,5 @@
 #pragma once
+#include "CoastEnergyCorrectionSystem.h"
 #include "DebrisLifetimeSystem.h"
 #include "ECSGameplay_Common/IScenarioUpdater.h"
 #include "ECSGameplay_Common/PhysicsUpdateSystem.h"
@@ -61,6 +62,7 @@ private:
     PlanetaryBodySampleDataSystem FPlanetaryBodySampleDataSystem;
     DebrisLifetimeSystem FDebrisLifetimeSystem;
     PlanetGravitySystem FPlanetGravitySystem;
+    CoastEnergyCorrectionSystem FCoastEnergyCorrectionSystem;
     RocketManeuverNodeSystem FRocketManeuverNodeSystem;
     RocketMassSystem FRocketMassSystem;
     RocketStagingSystem FRocketStagingSystem;

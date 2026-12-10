@@ -138,7 +138,13 @@ public:
     }
 
     const EntityId& CurrentGravityTarget() const { return FCurrentGravityTarget; }
-    void SetCurrentGravityTarget(const EntityId& Value) { FCurrentGravityTarget = Value; }
+    void SetCurrentGravityTarget(const EntityId& Value);
+
+    bool CoastEnergyHeld() const { return FbCoastEnergyHeld; }
+    void SetCoastEnergyHeld(bool bValue) { FbCoastEnergyHeld = bValue; }
+
+    double CoastSpecificEnergy() const { return FCoastSpecificEnergy; }
+    void SetCoastSpecificEnergy(double Value) { FCoastSpecificEnergy = Value; }
 
     float AxialDragArea() const;
     float BroadsideDragArea() const;
@@ -254,6 +260,10 @@ private:
     float FRocketThrottle = 0.f;
 
     EntityId FCurrentGravityTarget;
+
+    double FCoastSpecificEnergy = 0;
+
+    bool FbCoastEnergyHeld = false;
 
     bool FSASActivated = false;
     bool FWasSASActivated = false;

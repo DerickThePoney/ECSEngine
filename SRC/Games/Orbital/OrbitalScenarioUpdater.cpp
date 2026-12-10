@@ -84,6 +84,7 @@ void OrbitalScenarioUpdater::Initialise()
     FPlanetaryBodySampleDataSystem.Init();
     FDebrisLifetimeSystem.Init();
     FPlanetGravitySystem.Init();
+    FCoastEnergyCorrectionSystem.Init();
     FRocketManeuverNodeSystem.Init();
     FRocketMassSystem.Init();
     FRocketStagingSystem.Init();
@@ -155,6 +156,7 @@ void OrbitalScenarioUpdater::Destroy()
     FRenderingSystem.Destroy();
     FCameraMoverSystem.Destroy();
     FPlanetGravitySystem.Destroy();
+    FCoastEnergyCorrectionSystem.Destroy();
     FPlanetOrbitSystem.Destroy();
     FPlanetOrbitDrawer.Destroy();
     FRocketTrajectoryDrawer.Destroy();
@@ -204,6 +206,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
     if (bIsWarping)
     {
         SCOPED_PROFILE(OrbitalScenarioUpdater::GameplayUpdate::TimeWarping);
+        FCoastEnergyCorrectionSystem.Update();
         FKeplerWarpCaptureSystem.Update();
         FRocketFlightSampleDataSystem.CapturePreForce();
 
@@ -262,6 +265,7 @@ void OrbitalScenarioUpdater::GameplayUpdate()
         FRocketDragSystem.Update();
         FPlanetGravitySystem.Update();
         FPhysicsSystem.Update();
+        FCoastEnergyCorrectionSystem.Update();
         FRocketFlightSampleDataSystem.CapturePostPhysics();
     }
 

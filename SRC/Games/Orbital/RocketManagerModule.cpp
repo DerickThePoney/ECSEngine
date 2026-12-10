@@ -109,6 +109,15 @@ RocketManagerModule::~RocketManagerModule()
 {
 }
 
+void RocketManagerModule::SetCurrentGravityTarget(const EntityId& Value)
+{
+    if (FCurrentGravityTarget == Value)
+        return;
+
+    FCurrentGravityTarget = Value;
+    FbCoastEnergyHeld = false;
+}
+
 float RocketManagerModule::AxialDragArea() const
 {
     const RocketManagerModuleTemplate* const Temp = Template<RocketManagerModuleTemplate>();
