@@ -63,15 +63,15 @@ mat2 Add(const mat2& parA, const mat2& parB)
 mat3 Add(const mat3& parA, const mat3& parB)
 {
     mat3 result;
-    result.FValues[0] = parA.FValues[0] + parA.FValues[0];
-    result.FValues[1] = parA.FValues[1] + parA.FValues[1];
-    result.FValues[2] = parA.FValues[2] + parA.FValues[2];
-    result.FValues[3] = parA.FValues[3] + parA.FValues[3];
-    result.FValues[4] = parA.FValues[4] + parA.FValues[4];
-    result.FValues[5] = parA.FValues[5] + parA.FValues[5];
-    result.FValues[6] = parA.FValues[6] + parA.FValues[6];
-    result.FValues[7] = parA.FValues[7] + parA.FValues[7];
-    result.FValues[8] = parA.FValues[8] + parA.FValues[8];
+    result.FValues[0] = parA.FValues[0] + parB.FValues[0];
+    result.FValues[1] = parA.FValues[1] + parB.FValues[1];
+    result.FValues[2] = parA.FValues[2] + parB.FValues[2];
+    result.FValues[3] = parA.FValues[3] + parB.FValues[3];
+    result.FValues[4] = parA.FValues[4] + parB.FValues[4];
+    result.FValues[5] = parA.FValues[5] + parB.FValues[5];
+    result.FValues[6] = parA.FValues[6] + parB.FValues[6];
+    result.FValues[7] = parA.FValues[7] + parB.FValues[7];
+    result.FValues[8] = parA.FValues[8] + parB.FValues[8];
     return result;
 }
 
@@ -96,15 +96,15 @@ mat2 Sub(const mat2& parA, const mat2& parB)
 mat3 Sub(const mat3& parA, const mat3& parB)
 {
     mat3 result;
-    result.FValues[0] = parA.FValues[0] - parA.FValues[0];
-    result.FValues[1] = parA.FValues[1] - parA.FValues[1];
-    result.FValues[2] = parA.FValues[2] - parA.FValues[2];
-    result.FValues[3] = parA.FValues[3] - parA.FValues[3];
-    result.FValues[4] = parA.FValues[4] - parA.FValues[4];
-    result.FValues[5] = parA.FValues[5] - parA.FValues[5];
-    result.FValues[6] = parA.FValues[6] - parA.FValues[6];
-    result.FValues[7] = parA.FValues[7] - parA.FValues[7];
-    result.FValues[8] = parA.FValues[8] - parA.FValues[8];
+    result.FValues[0] = parA.FValues[0] - parB.FValues[0];
+    result.FValues[1] = parA.FValues[1] - parB.FValues[1];
+    result.FValues[2] = parA.FValues[2] - parB.FValues[2];
+    result.FValues[3] = parA.FValues[3] - parB.FValues[3];
+    result.FValues[4] = parA.FValues[4] - parB.FValues[4];
+    result.FValues[5] = parA.FValues[5] - parB.FValues[5];
+    result.FValues[6] = parA.FValues[6] - parB.FValues[6];
+    result.FValues[7] = parA.FValues[7] - parB.FValues[7];
+    result.FValues[8] = parA.FValues[8] - parB.FValues[8];
     return result;
 }
 
