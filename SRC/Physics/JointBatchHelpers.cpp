@@ -243,19 +243,36 @@ bool ApplyHingeStopPosition(JointPositionBody& A, JointPositionBody& B, const ve
     return ApplyJointPositionAxis(A, B, vec3(0.f), vec3(0.f), aA, C, JOINT_ANGULAR_SLOP, true);
 }
 
+bool ApplyBallConePosition(JointPositionBody& A, JointPositionBody& B, const vec3& axisALocal, const vec3& axisBLocal, float maxCone)
+{
+    const vec3 aA = Normalize(JointRotate(A.orientation, axisALocal));
+    const vec3 aB = Normalize(JointRotate(B.orientation, axisBLocal));
+    const float theta = acosf(Clamp(Dot(aA, aB), -1.f, 1.f));
+    if (theta <= maxCone + JOINT_ANGULAR_SLOP)
+        return false;
+
+    // aA × aB points so that a positive rotation of B increases theta. Positive C then gets a negative impulse.
+    vec3 axis = Cross(aA, aB);
+    const float axisLen = Length(axis);
+    if (axisLen < 1.e-4f)
+        return false;
+    axis *= 1.f / axisLen;
+    return ApplyJointPositionAxis(A, B, vec3(0.f), vec3(0.f), axis, theta - maxCone, JOINT_ANGULAR_SLOP, true);
+}
+
 quat JointQuatConjugate(const quat& q)
 {
     return quat(-q.x, -q.y, -q.z, q.w);
 }
 
-vec3 JointQuatToRotVec(quat q)
+vec3 JointQuatToRotVec(quat q, bool applyAngularSlop)
 {
     if (q.w < 0.f)
         q = quat(-q.x, -q.y, -q.z, -q.w);
     const float w = Clamp(q.w, -1.f, 1.f);
     const float sinHalf = sqrtf(Max(0.f, 1.f - w * w));
     const float angle = 2.f * acosf(w);
-    if (sinHalf < 1e-4f || angle < JOINT_ANGULAR_SLOP)
+    if (sinHalf < 1e-4f || (applyAngularSlop && angle < JOINT_ANGULAR_SLOP))
         return vec3(0.f);
     return vec3(q.x, q.y, q.z) * (angle / sinHalf);
 }

@@ -41,8 +41,8 @@ void BallJointBatch::Initialize(Island* /*island*/)
 }
 
 // Velocity prepare. The ball joint keeps the anchors together and leaves rotation free,
-// except for an optional cone and an optional motor. Those two stay velocity-only:
-// SolvePosition does not lock them, so a gimbal can still steer.
+// except for an optional cone and an optional motor. The motor stays velocity-only so a gimbal can still steer.
+// The cone is also corrected in SolvePosition, because this velocity pass does not write an angle back.
 void BallJointBatch::PreSolve(Island* island, float dt)
 {
     PhysicsEngine& Engine = PhysicsEngine::Instance();
@@ -143,7 +143,7 @@ void BallJointBatch::PreSolve(Island* island, float dt)
                 const mat4 Rtarget = EulerAnglesXYZ(J->FTargetEulerAngles.x, J->FTargetEulerAngles.y, J->FTargetEulerAngles.z);
                 const quat qTarget = quat::FromMat4(Rtarget);
                 const quat qErr = JointQuatConjugate(qRel) * qTarget;
-                motorVelLocal = JointQuatToRotVec(qErr) * J->FMotorStiffness;
+                motorVelLocal = JointQuatToRotVec(qErr, false) * J->FMotorStiffness;
             }
 
             S.motorVelocityWorld = S.e0 * motorVelLocal.x + S.e1 * motorVelLocal.y + S.e2 * motorVelLocal.z;
@@ -243,9 +243,8 @@ void BallJointBatch::SolveVelocity(Island* island)
     }
 }
 
-// Pull the anchors back together. r is the anchor in the center-of-mass frame, so
-// separation = (centerB + rB) - (centerA + rA) is the same xB - xA the velocity pass uses.
-// The cone and the motor are not projected.
+// Anchors first, then the cone when the limit is enabled. The motor stays velocity-only so the gimbal can still steer.
+// The cone used to be velocity-only too, and a fast step wrote an angle past FMaxConeAngle that nothing pulled back.
 bool BallJointBatch::SolvePosition(Island* /*island*/)
 {
     bool any = false;
@@ -265,7 +264,11 @@ bool BallJointBatch::SolvePosition(Island* /*island*/)
         const vec3 rA = JointRotate(A.orientation, J->FConfig.FCommon.FAnchorALocal - bodyA->FCenterOfMassLocal);
         const vec3 rB = JointRotate(B.orientation, J->FConfig.FCommon.FAnchorBLocal - bodyB->FCenterOfMassLocal);
         const vec3 separation = (B.center + rB) - (A.center + rA);
-        if (!ApplyJointPointSeparation(A, B, rA, rB, separation))
+
+        bool moved = ApplyJointPointSeparation(A, B, rA, rB, separation);
+        if (J->FConfig.FEnableConeLimit)
+            moved = ApplyBallConePosition(A, B, J->FAxisALocal, J->FAxisBLocal, J->FConfig.FMaxConeAngle) || moved;
+        if (!moved)
             continue;
 
         any = true;

@@ -77,9 +77,15 @@ bool ApplyHingeSwingPosition(JointPositionBody& A, JointPositionBody& B, const v
 // Pull theta back into [lower, upper] when it is outside by more than the angular slop. Inside the range, including the slop band, nothing moves.
 bool ApplyHingeStopPosition(JointPositionBody& A, JointPositionBody& B, const vec3& axisALocal, const vec3& refALocal, const vec3& refBLocal, float referenceAngle, float lower, float upper, float unwrapRef);
 
+// One-sided cone. Inside maxCone, including the slop band, nothing moves. Past it, the torque is about aA × aB,
+// which is the axis that increases the angle, and a positive error produces a negative impulse so the angle falls.
+bool ApplyBallConePosition(JointPositionBody& A, JointPositionBody& B, const vec3& axisALocal, const vec3& axisBLocal, float maxCone);
+
 quat JointQuatConjugate(const quat& q);
-// Axis * angle for a quaternion, folded so the angle is in [0, pi]. Under the angular slop the result is zero.
-vec3 JointQuatToRotVec(quat q);
+// Axis * angle for a quaternion, folded so the angle is in [0, pi].
+// applyAngularSlop zeros errors under JOINT_ANGULAR_SLOP. Welds want that. A gimbal motor does not:
+// the core cone is 1° and the slop is 2°, so a slop deadzone makes that motor ignore its whole range.
+vec3 JointQuatToRotVec(quat q, bool applyAngularSlop = true);
 // Two unit axes perpendicular to a, and to each other.
 void JointComputeBasis(const vec3& a, vec3& b, vec3& c);
 // Move a onto the turn of ref, so a sequence of angles does not jump by 2pi at the branch cut.

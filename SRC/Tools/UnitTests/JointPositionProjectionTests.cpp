@@ -211,4 +211,34 @@ TEST_SUITE("Joint position projection")
         // At rest the velocity impulse is -M * bias. A negative bias is a positive impulse, along -aA at the upper stop.
         CHECK(-upperBias > 0.f);
     }
+
+    TEST_CASE("A ball cone pulls only from outside the limit")
+    {
+        const float maxCone = 4.f * Pi() / 180.f;
+        const float past = 10.f * Pi() / 180.f;
+        const vec3 tiltAxis = kAxisX;
+
+        JointPositionBody fixedBody = MakeBody(kZero, kIdentity, 0.f);
+        JointPositionBody outsideBody = MakeBody(kZero, quat(tiltAxis, maxCone + past), 1.f);
+        JointPositionBody insideBody = MakeBody(kZero, quat(tiltAxis, maxCone * 0.5f), 1.f);
+        const quat insideOrientation = insideBody.orientation;
+
+        auto ConeAngle = [](const JointPositionBody& A, const JointPositionBody& B) {
+            const vec3 aA = Normalize(JointRotate(A.orientation, kAxisY));
+            const vec3 aB = Normalize(JointRotate(B.orientation, kAxisY));
+            return acosf(Clamp(Dot(aA, aB), -1.f, 1.f));
+        };
+
+        const float outsideBefore = ConeAngle(fixedBody, outsideBody);
+        for (int i = 0; i < JOINT_POSITION_ITERATIONS; ++i)
+        {
+            ApplyBallConePosition(fixedBody, outsideBody, kAxisY, kAxisY, maxCone);
+            CHECK_FALSE(ApplyBallConePosition(fixedBody, insideBody, kAxisY, kAxisY, maxCone));
+        }
+
+        const float outsideAfter = ConeAngle(fixedBody, outsideBody);
+        CHECK(outsideAfter < outsideBefore);
+        CHECK(outsideAfter < maxCone + JOINT_ANGULAR_SLOP * 2.f);
+        CHECK(insideBody.orientation == insideOrientation);
+    }
 }
