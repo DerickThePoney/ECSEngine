@@ -2,18 +2,21 @@
 
 #include "RocketSASSystem.h"
 
+#include "Common/TimeManager.h"
 #include "ECSCore/AdjustableDebugParameters.h"
 #include "ECSCore/ModuleAccessor.h"
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
-#include "Physics/PhysicsAPI.h"
+#include "ManeuverNodeHelpers.h"
 #include "OrbitalPathFollowerModule.h"
+#include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
 #include "PlanetaryBodySampledDataModule.h"
 #include "RocketFlightSampledDataModule.h"
-#include "ManeuverNodeHelpers.h"
 #include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawerSystem.h"
+
+#include <cmath>
 
 namespace ECSEngine
 {
@@ -163,6 +166,7 @@ void RocketSASSystem::VirtualUpdate()
 
     AssertRelease(rocketManagerAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
 
+    const float DT = TimeManager::GameplayDeltaTime();
     foreachitem(rocketManager, rocketManagerAccessor)
     {
         const RocketFlightSampledDataModule* sample = sampleAccessor[rocketManager.UnitId()];
@@ -172,13 +176,33 @@ void RocketSASSystem::VirtualUpdate()
         if (!rocketManager.SASActivated())
             continue;
 
-        if (rocketManager.IsSteering())
-            rocketManager.ClearSASTarget();
-        else
-            SASHelpers::ComputeSASTarget(rocketManager, phase, FTrajectoryDrawer);
+        SASHelpers::ComputeSASTarget(rocketManager, phase, FTrajectoryDrawer);
 
         if (!rocketManager.HasSASTarget())
             continue;
+
+        ADJUSTABLE_DEBUG_PARAMETER_SINGLE(maxTorque, 300.f, "Max torque", "SAS", 15.f, 5000.f);
+        ADJUSTABLE_DEBUG_PARAMETER_SINGLE(timeToTarget, 1.f, "Arrive time to target", "SAS", 0.1f, 5.f);
+        ADJUSTABLE_DEBUG_PARAMETER_SINGLE(maxAngSpeed, 2.f, "Max ang speed", "SAS", 0.1f, 10.f);
+        if (rocketManager.SASMode() == ESASMode::STABILITY && rocketManager.IsSteering() && phase.FbInertiaValid)
+        {
+            // Rotate the SAS target. A cancelled stick or a zero inertia would put a NaN in the hold.
+            const vec3 TargetSteering = rocketManager.TargetSteeringAngle();
+            // The stick is a nozzle euler angle. That gimbal turns the nose toward (x, 0, -z).
+            // Using (x, 0, z) as the rotation axis swung the hold 90 degrees: down moved the nose on +X.
+            const vec3 Stick = (mat4(phase.FRootOrientation) * vec4(-TargetSteering.z, 0.f, -TargetSteering.x, 0.f)).xyz();
+            if (LengthSq(Stick) > 1.e-8f)
+            {
+                const vec3 Axis = Normalize(Stick);
+                const float stackInertia = Dot(Axis, phase.FInertiaWorld * Axis);
+                if (stackInertia > 1.e-4f)
+                {
+                    const float steerRate = Min(maxAngSpeed, (maxTorque / stackInertia) * timeToTarget);
+                    const quat delta(Axis, steerRate * DT);
+                    rocketManager.SetSASTarget(Normalize(delta * rocketManager.SASTarget()));
+                }
+            }
+        }
 
         // Steer towards target
         const RigidbodyModule* rootBody = rigidbodyAccessor[rocketManager.RootId()];
@@ -196,39 +220,23 @@ void RocketSASSystem::VirtualUpdate()
         // Millington arrive-align: desiredω = min(maxAngSpeed, Angle/timeToTarget).
         // Near target this matches old PD (stiffness=gain/timeToTarget, damping=gain);
         // far away it cruises at maxAngSpeed instead of seeking harder with angle.
-        ADJUSTABLE_DEBUG_PARAMETER_SINGLE(maxAngSpeed, 2.f, "Max ang speed", "SAS", 0.1f, 10.f);
-        ADJUSTABLE_DEBUG_PARAMETER_SINGLE(timeToTarget, 1.f, "Arrive time to target", "SAS", 0.1f, 5.f);
         ADJUSTABLE_DEBUG_PARAMETER_SINGLE(arriveGain, 80.f, "Arrive gain", "SAS", 15.f, 500.f);
         ADJUSTABLE_DEBUG_PARAMETER_SINGLE(targetRadius, 0.02f, "Arrive target radius", "SAS", 0.f, 0.2f);
-        ADJUSTABLE_DEBUG_PARAMETER_SINGLE(maxTorque, 300.f, "Max torque", "SAS", 15.f, 5000.f);
 
         vec3 Omega;
         Physics::GetBodyRotationVelocity(rootBody->BodyHandle(), Omega);
 
         vec3 desiredOmega(0.f);
         const float ttt = Max(timeToTarget, 1.e-3f);
+        vec3 errorAxis(0.f);
         if (LengthSq(Axis) > 1.e-8f && Angle > targetRadius)
-            desiredOmega = Normalize(Axis) * Min(maxAngSpeed, Angle / ttt);
+        {
+            errorAxis = Normalize(Axis);
+            desiredOmega = errorAxis * Min(maxAngSpeed, Angle / ttt);
+        }
 
         const vec3 rateError = desiredOmega - Omega;
         vec3 torque = arriveGain * rateError;
-        float stackInertia = 0.f;
-        float rootInertia = 0.f;
-        if (LengthSq(rateError) > 1.e-8f && phase.FbInertiaValid)
-        {
-            stackInertia = Dot(Normalize(rateError), phase.FInertiaWorld * Normalize(rateError));
-        }
-        if (stackInertia > 1.e-4f)
-        {
-            mat3 rootInertiaTensor;
-            if (Physics::GetBodyInertiaWorld(rootBody->BodyHandle(), rootInertiaTensor))
-            {
-                const vec3 axis = Normalize(rateError);
-                rootInertia = Dot(axis, rootInertiaTensor * axis);
-                if (rootInertia > 1.e-4f)
-                    torque *= stackInertia / rootInertia;
-            }
-        }
         if (Length(torque) > maxTorque)
             torque = Normalize(torque) * maxTorque;
 
