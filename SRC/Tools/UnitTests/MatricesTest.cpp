@@ -244,4 +244,135 @@ TEST_SUITE("Test matrices")
             CheckClose(ortho * vec4(1.f, 2.f, 0.f, 1.f), vec4(0.f, 0.f, 0.f, 1.f));
         }
     }
+
+    template<typename Matrix>
+    Matrix Filled(float seed)
+    {
+        Matrix m;
+        for (u32 i = 0; i < Matrix::Size * Matrix::Size; ++i)
+            m.FValues[i] = seed + float(i);
+        return m;
+    }
+
+    template<typename Matrix>
+    void CheckElements(const Matrix& actual, const Matrix& expected)
+    {
+        for (u32 i = 0; i < Matrix::Size * Matrix::Size; ++i)
+            CheckClose(actual.FValues[i], expected.FValues[i]);
+    }
+
+    template<typename Matrix>
+    Matrix ColumnProduct(const Matrix& left, const Matrix& right)
+    {
+        Matrix result;
+        for (u32 c = 0; c < Matrix::Size; ++c)
+        {
+            for (u32 r = 0; r < Matrix::Size; ++r)
+            {
+                float sum = 0.f;
+                for (u32 k = 0; k < Matrix::Size; ++k)
+                    sum += left.FValues[k * Matrix::Size + r] * right.FValues[c * Matrix::Size + k];
+                result.FValues[c * Matrix::Size + r] = sum;
+            }
+        }
+        return result;
+    }
+
+    TEST_CASE("Add and sub every element")
+    {
+        const mat2 a2 = Filled<mat2>(1.f);
+        const mat2 b2 = Filled<mat2>(10.f);
+        mat2 sum2;
+        mat2 diff2;
+        for (u32 i = 0; i < 4; ++i)
+        {
+            sum2.FValues[i] = a2.FValues[i] + b2.FValues[i];
+            diff2.FValues[i] = a2.FValues[i] - b2.FValues[i];
+        }
+        CheckElements(Add(a2, b2), sum2);
+        CheckElements(Sub(a2, b2), diff2);
+
+        const mat3 a3 = Filled<mat3>(1.f);
+        const mat3 b3 = Filled<mat3>(20.f);
+        mat3 sum3;
+        mat3 diff3;
+        for (u32 i = 0; i < 9; ++i)
+        {
+            sum3.FValues[i] = a3.FValues[i] + b3.FValues[i];
+            diff3.FValues[i] = a3.FValues[i] - b3.FValues[i];
+        }
+        CheckElements(Add(a3, b3), sum3);
+        CheckElements(Sub(a3, b3), diff3);
+        CheckElements(a3 + b3, Add(a3, b3));
+        CheckElements(a3 - b3, Sub(a3, b3));
+
+        const mat4 a4 = Filled<mat4>(1.f);
+        const mat4 b4 = Filled<mat4>(40.f);
+        mat4 sum4;
+        mat4 diff4;
+        for (u32 i = 0; i < 16; ++i)
+        {
+            sum4.FValues[i] = a4.FValues[i] + b4.FValues[i];
+            diff4.FValues[i] = a4.FValues[i] - b4.FValues[i];
+        }
+        CheckElements(Add(a4, b4), sum4);
+        CheckElements(Sub(a4, b4), diff4);
+    }
+
+    TEST_CASE("In-place multiply matches multiply")
+    {
+        const mat2 left2 = Filled<mat2>(1.f);
+        const mat2 right2 = Filled<mat2>(5.f);
+        mat2 assigned2 = left2;
+        assigned2 *= right2;
+        CheckElements(assigned2, left2 * right2);
+        CheckElements(left2 * right2, ColumnProduct(left2, right2));
+
+        const mat3 left3 = Filled<mat3>(1.f);
+        const mat3 right3 = Filled<mat3>(11.f);
+        mat3 assigned3 = left3;
+        assigned3 *= right3;
+        CheckElements(assigned3, left3 * right3);
+        CheckElements(Mul(left3, right3), ColumnProduct(left3, right3));
+
+        const mat4 left4 = Filled<mat4>(1.f);
+        const mat4 right4 = Filled<mat4>(21.f);
+        mat4 assigned4 = left4;
+        assigned4 *= right4;
+        CheckElements(assigned4, left4 * right4);
+        CheckElements(Mul(left4, right4), ColumnProduct(left4, right4));
+    }
+
+    TEST_CASE("Determinant inverse and transpose")
+    {
+        mat4 diagonal = mat4::Identity();
+        diagonal.FValues[0] = 2.f;
+        diagonal.FValues[5] = 3.f;
+        diagonal.FValues[10] = 4.f;
+        diagonal.FValues[15] = 1.f;
+        CHECK(Determinant(diagonal) == doctest::Approx(24.f));
+        CheckElements(diagonal * Invert(diagonal), mat4::Identity());
+
+        const mat2 linear(vec2(4.f, 7.f), vec2(2.f, 6.f));
+        CHECK(Determinant(linear) == doctest::Approx(10.f));
+        CheckElements(linear * Invert(linear), mat2::Identity());
+        const mat2 transposed2 = Transpose(linear);
+        CHECK(transposed2.Column(0) == linear.Row(0));
+        CHECK(transposed2.Column(1) == linear.Row(1));
+
+        const mat4 filled = Filled<mat4>(1.f);
+        const mat4 transposed4 = Transpose(filled);
+        CHECK(transposed4.Column(0) == filled.Row(0));
+        CHECK(transposed4.Column(1) == filled.Row(1));
+        CHECK(transposed4.Column(2) == filled.Row(2));
+        CHECK(transposed4.Column(3) == filled.Row(3));
+    }
+
+    TEST_CASE("Euler extract round trip")
+    {
+        const float x = 0.3f;
+        const float y = -0.4f;
+        const float z = 0.5f;
+        CheckClose(ExtractEulerAnglesXYZ(EulerAnglesXYZ(x, y, z)), vec3(x, y, z));
+    }
 }

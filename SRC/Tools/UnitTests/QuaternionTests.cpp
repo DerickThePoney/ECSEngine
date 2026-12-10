@@ -132,4 +132,35 @@ TEST_SUITE("Quaternion tests")
         const bool sameRotation = alignment == doctest::Approx(1.f).epsilon(1e-4f) || alignment == doctest::Approx(-1.f).epsilon(1e-4f);
         CHECK(sameRotation);
     }
+
+    void CheckQuat(const quat& actual, const quat& expected)
+    {
+        CHECK(actual.x == doctest::Approx(expected.x).epsilon(1e-5f));
+        CHECK(actual.y == doctest::Approx(expected.y).epsilon(1e-5f));
+        CHECK(actual.z == doctest::Approx(expected.z).epsilon(1e-5f));
+        CHECK(actual.w == doctest::Approx(expected.w).epsilon(1e-5f));
+    }
+
+    TEST_CASE("Quaternion in-place multiply")
+    {
+        const quat q(0.2f, -0.4f, 0.6f, 0.8f);
+        const quat r(-0.1f, 0.3f, 0.5f, -0.7f);
+        quat assigned = q;
+        assigned *= r;
+        const quat product = q * r;
+        CheckQuat(assigned, product);
+
+        const quat swapped = r * q;
+        const bool same = swapped.x == doctest::Approx(product.x).epsilon(1e-5f) && swapped.y == doctest::Approx(product.y).epsilon(1e-5f) &&
+              swapped.z == doctest::Approx(product.z).epsilon(1e-5f) && swapped.w == doctest::Approx(product.w).epsilon(1e-5f);
+        CHECK(!same);
+    }
+
+    TEST_CASE("AddVectorToQuaternion nonzero")
+    {
+        const quat q(0.1f, 0.2f, 0.3f, 0.9f);
+        const vec3 v(0.4f, -0.2f, 0.5f);
+        const quat pure(v.x, v.y, v.z, 0.f);
+        CheckQuat(AddVectorToQuaternion(q, v), q + (pure * q) * 0.5f);
+    }
 }

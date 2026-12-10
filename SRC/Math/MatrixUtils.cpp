@@ -367,13 +367,13 @@ mat4 EulerAnglesXYZ(const float X, const float Y, const float Z)
 
 vec3 ExtractEulerAnglesXYZ(const mat4& m)
 {
-    float T1 = Atan2(m.FValues[9], m.FValues[10]);
-    float C2 = sqrtf(m.FValues[0] * m.FValues[0] + m.FValues[4] * m.FValues[4]);
-    float T2 = Atan2(-m.FValues[8], C2);
-    float S1 = sinf(T1);
-    float C1 = cosf(T1);
-    float T3 = Atan2(S1 * m.FValues[2] - C1 * m.FValues[1], C1 * m.FValues[5] - S1 * m.FValues[6]);
-    return vec3(-T1, -T2, -T3);
+    // Inverse of EulerAnglesXYZ for |Z| under 90°. Column 2 stores (sin Y cos Z, -sin Z, cos Y cos Z).
+    const float sinZ = -m.FValues[9];
+    const float cosZ = sqrtf(m.FValues[8] * m.FValues[8] + m.FValues[10] * m.FValues[10]);
+    const float Z = Atan2(sinZ, cosZ);
+    const float Y = Atan2(m.FValues[8], m.FValues[10]);
+    const float X = Atan2(m.FValues[1], m.FValues[5]);
+    return vec3(X, Y, Z);
 }
 
 mat4 LookAt(const vec3& parEye, const vec3& parCenter, const vec3& parUp)
