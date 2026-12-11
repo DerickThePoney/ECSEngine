@@ -10,6 +10,7 @@
 #include "PlanetGravityModule.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
+#include "RocketPartAeroModule.h"
 
 namespace ECSEngine
 {
@@ -32,41 +33,30 @@ bool ComputeDynamicPressureAndVHat(const float rho, const vec3& rocketVel, const
     return true;
 }
 
-void ComputeNoseOrientation(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor, const EntityId& RootToUse, vec3& OutNoseDirection)
-{
-    const RigidbodyModule* rootBody = rigidbodyAccessor[RootToUse];
-    AssertRelease(rootBody != nullptr);
-
-    quat bodyOrientation;
-    bool bBodyOrientation = Physics::GetBodyOrientation(rootBody->BodyHandle(), bodyOrientation);
-    AssertRelease(bBodyOrientation);
-
-    // get the nose direction
-    OutNoseDirection = ((mat4)bodyOrientation).Column(1).xyz();
-}
-
-void ComputeDragAccelerationAndWeathercockTorque(const RocketManagerModule& rocketManager,
+void ComputeDragAccelerationAndWeathercockTorque(const RocketPartAeroModule& partAero,
       const float q,
       const vec3& Nose,
       const vec3& vHat,
-      const float mass,
+      const vec3& CenterOfPressure,
+      const vec3& GroupCOM,
       vec3& OutDrag,
       vec3& OutWeathercock)
 {
     // computing actual drag
     const float Alignment = Min(1.f, fabs(Dot(Nose, vHat)));
-    const float presentedArea = rocketManager.AxialDragArea() * Alignment + rocketManager.BroadsideDragArea() * sqrt(1.f - Alignment * Alignment);
+    const float presentedArea = partAero.AxialDragArea() * Alignment + partAero.BroadsideDragArea() * sqrt(1.f - Alignment * Alignment);
 
     const vec3 DragForce = -q * presentedArea * vHat;
 
     // Computing drag accelleration and apply
-    OutDrag = DragForce / mass;
+    OutDrag = DragForce;
 
     // Compute weathercock
-    OutWeathercock = rocketManager.Weathercock() * q * presentedArea * Cross(Nose, vHat);
+    OutWeathercock = Cross(CenterOfPressure - GroupCOM, DragForce);
 }
 
 bool ComputeDragForActiveBodies(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
+      ModuleAccessor<RocketPartAeroModule>& rocketPartAeroAccessor,
       const RocketManagerModule& rocketManager,
       const RocketFlightPhaseSample& phase)
 {
@@ -78,12 +68,43 @@ bool ComputeDragForActiveBodies(ModuleAccessor<RigidbodyModule>& rigidbodyAccess
     if (!ComputeDynamicPressureAndVHat(phase.FDensity, phase.FVessel.FVelocity, phase.FParentVelocity, q, vHat))
         return false;
 
-    const vec3 Nose = ((mat4)phase.FRootOrientation).Column(1).xyz();
-
     vec3 DragAcceleration, WeathercockTorque;
-    ComputeDragAccelerationAndWeathercockTorque(rocketManager, q, Nose, vHat, phase.FVessel.FMass, DragAcceleration, WeathercockTorque);
+    forrange(i, 0, rocketManager.ActivePartsSize())
+    {
+        const EntityId& partId = rocketManager.ActivePartId(i);
 
-    rocketManager.ApplyForceToAllActiveBodies(rigidbodyAccessor, DragAcceleration, true);
+        // Extract Drag info
+        const RocketPartAeroModule* partAeroModule = rocketPartAeroAccessor[partId];
+        if (partAeroModule == nullptr)
+            continue;
+
+        // Compute Nose Dir and Center of pressure
+        const RigidbodyModule* rootBody = rigidbodyAccessor[partId];
+        AssertRelease(rootBody != nullptr);
+
+        quat bodyOrientation;
+        bool bBodyOrientation = Physics::GetBodyOrientation(rootBody->BodyHandle(), bodyOrientation);
+        AssertRelease(bBodyOrientation);
+
+        vec3 partCom;
+        bool bBodyCom = Physics::GetBodyCenterOfMass(rootBody->BodyHandle(), partCom);
+        AssertRelease(bBodyCom);
+
+        // Center of pressure
+        const vec3 cop = partCom + ((mat4)bodyOrientation * vec4::MakeHomogeneousDirectionVec4(partAeroModule->CenterOfPressureOffset())).xyz();
+
+        // get the nose direction
+        const vec3 partNose = ((mat4)bodyOrientation).Column(1).xyz();
+
+        // Compute Part acceleration and weathercock torque
+        vec3 partDragAcceleration, partWeathercockTorque;
+        ComputeDragAccelerationAndWeathercockTorque(*partAeroModule, q, partNose, vHat, cop, phase.FVessel.FPosition, partDragAcceleration, partWeathercockTorque);
+
+        DragAcceleration += partDragAcceleration;
+        WeathercockTorque += partWeathercockTorque;
+    }
+
+    rocketManager.ApplyForceToAllActiveBodies(rigidbodyAccessor, DragAcceleration / phase.FVessel.FMass, true);
 
     const RigidbodyModule* rootBody = rigidbodyAccessor[rocketManager.RootId()];
     AssertRelease(rootBody != nullptr);
@@ -93,6 +114,7 @@ bool ComputeDragForActiveBodies(ModuleAccessor<RigidbodyModule>& rigidbodyAccess
 }
 
 bool ComputeDragForDebris(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
+      ModuleAccessor<RocketPartAeroModule>& rocketPartAeroAccessor,
       const RocketManagerModule& rocketManager,
       const PlanetAtmosphereModule* atmosphereModule,
       const RocketFlightPhaseSample& phase,
@@ -103,9 +125,9 @@ bool ComputeDragForDebris(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
     if (!phase.FbParentPoseValid)
         return false;
 
-    forrange(i, 0, rocketManager.DebrisCount())
+    forrange(debrisIndex, 0, rocketManager.DebrisCount())
     {
-        const RocketGroupSample& group = debris[i];
+        const RocketGroupSample& group = debris[debrisIndex];
         if (!group.FbValid)
             continue;
 
@@ -119,14 +141,44 @@ bool ComputeDragForDebris(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
         if (!ComputeDynamicPressureAndVHat(rho, group.FVelocity, phase.FParentVelocity, q, vHat))
             continue;
 
-        const EntityId RootId = rocketManager.RootIdForDebrisIndex(i);
-        vec3 Nose;
-        ComputeNoseOrientation(rigidbodyAccessor, RootId, Nose);
-
+        const EntityId RootId = rocketManager.RootIdForDebrisIndex(debrisIndex);
         vec3 DragAcceleration, WeathercockTorque;
-        ComputeDragAccelerationAndWeathercockTorque(rocketManager, q, Nose, vHat, group.FMass, DragAcceleration, WeathercockTorque);
+        forrange(i, 0, rocketManager.DebrisPartSize(debrisIndex))
+        {
+            const EntityId& partId = rocketManager.DebrisPartId(debrisIndex, i);
 
-        rocketManager.ApplyForceToAllBodiesInDebrisIndex(rigidbodyAccessor, i, DragAcceleration, true);
+            // Extract Drag info
+            const RocketPartAeroModule* partAeroModule = rocketPartAeroAccessor[partId];
+            if (partAeroModule == nullptr)
+                continue;
+
+            // Compute Nose Dir and Center of pressure
+            const RigidbodyModule* rootBody = rigidbodyAccessor[partId];
+            AssertRelease(rootBody != nullptr);
+
+            quat bodyOrientation;
+            bool bBodyOrientation = Physics::GetBodyOrientation(rootBody->BodyHandle(), bodyOrientation);
+            AssertRelease(bBodyOrientation);
+
+            vec3 partCom;
+            bool bBodyCom = Physics::GetBodyCenterOfMass(rootBody->BodyHandle(), partCom);
+            AssertRelease(bBodyCom);
+
+            // Center of pressure
+            const vec3 cop = partCom + ((mat4)bodyOrientation * vec4::MakeHomogeneousDirectionVec4(partAeroModule->CenterOfPressureOffset())).xyz();
+
+            // get the nose direction
+            const vec3 partNose = ((mat4)bodyOrientation).Column(1).xyz();
+
+            // Compute Part acceleration and weathercock torque
+            vec3 partDragAcceleration, partWeathercockTorque;
+            ComputeDragAccelerationAndWeathercockTorque(*partAeroModule, q, partNose, vHat, cop, group.FPosition, partDragAcceleration, partWeathercockTorque);
+
+            DragAcceleration += partDragAcceleration;
+            WeathercockTorque += partWeathercockTorque;
+        }
+
+        rocketManager.ApplyForceToAllBodiesInDebrisIndex(rigidbodyAccessor, debrisIndex, DragAcceleration / group.FMass, true);
 
         const RigidbodyModule* rootBody = rigidbodyAccessor[RootId];
         AssertRelease(rootBody != nullptr);
@@ -144,6 +196,7 @@ RocketDragSystem::RocketDragSystem()
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetAtmosphereModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<RocketPartAeroModule>(EEntityWorlds::STANDARD);
 }
 
 void RocketDragSystem::VirtualUpdate()
@@ -155,6 +208,7 @@ void RocketDragSystem::VirtualUpdate()
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetAtmosphereModule> atmosphereAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> planetGravityAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<RocketPartAeroModule> rocketPartAeroAccessor(EEntityWorlds::STANDARD);
 
     AssertRelease(rocketManagerAccessor.size() <= 1);
     foreachitemconst(rocketManager, rocketManagerAccessor)
@@ -172,8 +226,8 @@ void RocketDragSystem::VirtualUpdate()
         const PlanetGravityModule* gravityModule = planetGravityAccessor[phase.FParentId];
         AssertRelease(gravityModule != nullptr);
 
-        RocketDragHelpers::ComputeDragForActiveBodies(rigidbodyAccessor, rocketManager, phase);
-        RocketDragHelpers::ComputeDragForDebris(rigidbodyAccessor, rocketManager, atmosphereModule, phase, sample->Debris(), gravityModule->PlanetRadius());
+        RocketDragHelpers::ComputeDragForActiveBodies(rigidbodyAccessor, rocketPartAeroAccessor, rocketManager, phase);
+        RocketDragHelpers::ComputeDragForDebris(rigidbodyAccessor, rocketPartAeroAccessor, rocketManager, atmosphereModule, phase, sample->Debris(), gravityModule->PlanetRadius());
     }
 }
 } // namespace ECSEngine

@@ -44,10 +44,6 @@ void RocketManagerModuleTemplate::VirtualDrawEditor()
         FRocketCameraMoverTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FRocketCameraMoverTemplateName);
     }
 
-    EDITOR_PROPERTY_SIMPLE("Axial drag area", FAxialDragArea);
-    EDITOR_PROPERTY_SIMPLE("Broadside drag area", FBroadsideDragArea);
-    EDITOR_PROPERTY_SIMPLE("Weathercock", FWeathercock);
-
     EDITOR_PROPERTY_SIMPLE("Debris max lifetime", FDebrisMaxLifetime);
     EDITOR_PROPERTY_SIMPLE("Debris cull radius", FDebrisCullRadius);
 }
@@ -118,24 +114,6 @@ void RocketManagerModule::SetCurrentGravityTarget(const EntityId& Value)
     FbCoastEnergyHeld = false;
 }
 
-float RocketManagerModule::AxialDragArea() const
-{
-    const RocketManagerModuleTemplate* const Temp = Template<RocketManagerModuleTemplate>();
-    return Temp->AxialDragArea();
-}
-
-float RocketManagerModule::BroadsideDragArea() const
-{
-    const RocketManagerModuleTemplate* const Temp = Template<RocketManagerModuleTemplate>();
-    return Temp->BroadsideDragArea();
-}
-
-float RocketManagerModule::Weathercock() const
-{
-    const RocketManagerModuleTemplate* const Temp = Template<RocketManagerModuleTemplate>();
-    return Temp->Weathercock();
-}
-
 float RocketManagerModule::DebrisMaxLifetime() const
 {
     const RocketManagerModuleTemplate* const Temp = Template<RocketManagerModuleTemplate>();
@@ -146,6 +124,12 @@ float RocketManagerModule::DebrisCullRadius() const
 {
     const RocketManagerModuleTemplate* const Temp = Template<RocketManagerModuleTemplate>();
     return Temp->DebrisCullRadius();
+}
+
+const EntityId& RocketManagerModule::ActivePartId(u32 Index) const
+{
+    AssertRelease(Index < FActive.FParts.size());
+    return FActive.FParts[Index].FId;
 }
 
 const EntityId RocketManagerModule::ActiveEngine() const
@@ -225,6 +209,19 @@ void RocketManagerModule::KillAllDebris()
         }
     }
     FDebris.clear();
+}
+
+u32 RocketManagerModule::DebrisPartSize(u32 Index) const
+{
+    AssertRelease(Index < FDebris.size());
+    return FDebris[Index].FDebrisParts.FParts.size();
+}
+
+const EntityId& RocketManagerModule::DebrisPartId(u32 DebrisIndex, u32 PartIndex) const
+{
+    AssertRelease(DebrisIndex < FDebris.size());
+    AssertRelease(PartIndex < FDebris[DebrisIndex].FDebrisParts.FParts.size());
+    return FDebris[DebrisIndex].FDebrisParts.FParts[PartIndex].FId;
 }
 
 template<typename RigidbodyAccessor>

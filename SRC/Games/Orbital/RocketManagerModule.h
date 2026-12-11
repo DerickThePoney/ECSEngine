@@ -28,9 +28,6 @@ public:
     {
         PROPERTYFIELD(Recipe, RocketRecipe{ });
         PROPERTYFIELD(RocketCameraMoverTemplateName, "");
-        PROPERTYFIELD(AxialDragArea, 0.f);
-        PROPERTYFIELD(BroadsideDragArea, 0.f);
-        PROPERTYFIELD(Weathercock, 0.f);
         PROPERTYFIELD(DebrisMaxLifetime, 10.f * 60.f);
         PROPERTYFIELD(DebrisCullRadius, 4000.f);
     }
@@ -39,9 +36,6 @@ public:
 
     const EntityTemplate* GetRocketCameraMoverTemplate() const { return FRocketCameraMoverTemplate; }
 
-    float AxialDragArea() const { return FAxialDragArea; }
-    float BroadsideDragArea() const { return FBroadsideDragArea; }
-    float Weathercock() const { return FWeathercock; }
     float DebrisMaxLifetime() const { return FDebrisMaxLifetime; }
     float DebrisCullRadius() const { return FDebrisCullRadius; }
 
@@ -54,10 +48,6 @@ private:
 
     std::string FRocketCameraMoverTemplateName;
     const EntityTemplate* FRocketCameraMoverTemplate = nullptr;
-
-    float FAxialDragArea = 0.f;
-    float FBroadsideDragArea = 0.f;
-    float FWeathercock = 0.f;
 
     float FDebrisMaxLifetime = 10.f * 60.f;
     float FDebrisCullRadius = 4000.f;
@@ -146,14 +136,11 @@ public:
     double CoastSpecificEnergy() const { return FCoastSpecificEnergy; }
     void SetCoastSpecificEnergy(double Value) { FCoastSpecificEnergy = Value; }
 
-    float AxialDragArea() const;
-    float BroadsideDragArea() const;
-    float Weathercock() const;
-
     float DebrisMaxLifetime() const;
     float DebrisCullRadius() const;
 
     u32 ActivePartsSize() const { return FActive.FParts.size(); }
+    const EntityId& ActivePartId(u32 Index) const;
 
     const EntityId ActiveEngine() const;
     const EntityId ActiveEngineFuelTank() const;
@@ -175,6 +162,8 @@ public:
     void KillDebris(u32 Index);
     void KillAllDebris();
     u32 DebrisCount() const { return FDebris.size(); }
+    u32 DebrisPartSize(u32 Index) const;
+    const EntityId& DebrisPartId(u32 DebrisIndex, u32 PartIndex) const;
 
     template<typename RigidbodyAccessor>
     void SetPositionAndVelocityForAllPartsUsingOffsets(const RigidbodyAccessor& Rigidbodies,

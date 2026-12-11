@@ -15,12 +15,13 @@
 #include "OrbitalScenarioUpdater.h"
 #include "OrbitalTrajectoryDrawEditor.h"
 #include "PlanetAtmosphereModule.h"
-#include "PlanetaryBodySampledDataModule.h"
 #include "PlanetGravityModule.h"
 #include "PlanetOrbitDrawConfig.h"
+#include "PlanetaryBodySampledDataModule.h"
 #include "RocketCameraMoverModule.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
+#include "RocketPartAeroModule.h"
 #include "RocketTrajectoryDrawConfig.h"
 
 CEREAL_REGISTER_TYPE(ECSEngine::OrbitalLoader);
@@ -53,6 +54,7 @@ bool OrbitalLoader::VirtualInitialise()
     world->AddController<KeplerWarpModule>();
     world->AddController<RocketFlightSampledDataModule>();
     world->AddController<PlanetaryBodySampledDataModule>();
+    world->AddController<RocketPartAeroModule>();
 
     world = WorldManager::Instance().GetWorldIFP(EEntityWorlds::CAMERA);
     AssertRelease(world != nullptr);
