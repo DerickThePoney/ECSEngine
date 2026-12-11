@@ -8,6 +8,7 @@
 #include "Physics/PhysicsAPI.h"
 #include "PlanetAtmosphereModule.h"
 #include "PlanetGravityModule.h"
+#include "RocketDrag.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 #include "RocketPartAeroModule.h"
@@ -33,26 +34,33 @@ bool ComputeDynamicPressureAndVHat(const float rho, const vec3& rocketVel, const
     return true;
 }
 
-void ComputeDragAccelerationAndWeathercockTorque(const RocketPartAeroModule& partAero,
-      const float q,
-      const vec3& Nose,
-      const vec3& vHat,
-      const vec3& CenterOfPressure,
-      const vec3& GroupCOM,
-      vec3& OutDrag,
-      vec3& OutWeathercock)
+void AppendPart(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
+      ModuleAccessor<RocketPartAeroModule>& rocketPartAeroAccessor,
+      const EntityId& partId,
+      std::vector<RocketDrag::Part>& parts)
 {
-    // computing actual drag
-    const float Alignment = Min(1.f, fabs(Dot(Nose, vHat)));
-    const float presentedArea = partAero.AxialDragArea() * Alignment + partAero.BroadsideDragArea() * sqrt(1.f - Alignment * Alignment);
+    const RocketPartAeroModule* partAero = rocketPartAeroAccessor[partId];
+    if (partAero == nullptr)
+        return;
 
-    const vec3 DragForce = -q * presentedArea * vHat;
+    const RigidbodyModule* body = rigidbodyAccessor[partId];
+    AssertRelease(body != nullptr);
 
-    // Computing drag accelleration and apply
-    OutDrag = DragForce;
+    quat bodyOrientation;
+    const bool bBodyOrientation = Physics::GetBodyOrientation(body->BodyHandle(), bodyOrientation);
+    AssertRelease(bBodyOrientation);
 
-    // Compute weathercock
-    OutWeathercock = Cross(CenterOfPressure - GroupCOM, DragForce);
+    vec3 partCom;
+    const bool bBodyCom = Physics::GetBodyCenterOfMass(body->BodyHandle(), partCom);
+    AssertRelease(bBodyCom);
+
+    const mat4 rotation = (mat4)bodyOrientation;
+    RocketDrag::Part part;
+    part.FNose = rotation.Column(1).xyz();
+    part.FCenterOfPressure = partCom + (rotation * vec4::MakeHomogeneousDirectionVec4(partAero->CenterOfPressureOffset())).xyz();
+    part.FAxialArea = partAero->AxialDragArea();
+    part.FBroadsideArea = partAero->BroadsideDragArea();
+    parts.push_back(part);
 }
 
 bool ComputeDragForActiveBodies(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
@@ -68,47 +76,17 @@ bool ComputeDragForActiveBodies(ModuleAccessor<RigidbodyModule>& rigidbodyAccess
     if (!ComputeDynamicPressureAndVHat(phase.FDensity, phase.FVessel.FVelocity, phase.FParentVelocity, q, vHat))
         return false;
 
-    vec3 DragAcceleration, WeathercockTorque;
+    std::vector<RocketDrag::Part> parts;
+    parts.reserve(rocketManager.ActivePartsSize());
     forrange(i, 0, rocketManager.ActivePartsSize())
-    {
-        const EntityId& partId = rocketManager.ActivePartId(i);
+        AppendPart(rigidbodyAccessor, rocketPartAeroAccessor, rocketManager.ActivePartId(i), parts);
 
-        // Extract Drag info
-        const RocketPartAeroModule* partAeroModule = rocketPartAeroAccessor[partId];
-        if (partAeroModule == nullptr)
-            continue;
-
-        // Compute Nose Dir and Center of pressure
-        const RigidbodyModule* rootBody = rigidbodyAccessor[partId];
-        AssertRelease(rootBody != nullptr);
-
-        quat bodyOrientation;
-        bool bBodyOrientation = Physics::GetBodyOrientation(rootBody->BodyHandle(), bodyOrientation);
-        AssertRelease(bBodyOrientation);
-
-        vec3 partCom;
-        bool bBodyCom = Physics::GetBodyCenterOfMass(rootBody->BodyHandle(), partCom);
-        AssertRelease(bBodyCom);
-
-        // Center of pressure
-        const vec3 cop = partCom + ((mat4)bodyOrientation * vec4::MakeHomogeneousDirectionVec4(partAeroModule->CenterOfPressureOffset())).xyz();
-
-        // get the nose direction
-        const vec3 partNose = ((mat4)bodyOrientation).Column(1).xyz();
-
-        // Compute Part acceleration and weathercock torque
-        vec3 partDragAcceleration, partWeathercockTorque;
-        ComputeDragAccelerationAndWeathercockTorque(*partAeroModule, q, partNose, vHat, cop, phase.FVessel.FPosition, partDragAcceleration, partWeathercockTorque);
-
-        DragAcceleration += partDragAcceleration;
-        WeathercockTorque += partWeathercockTorque;
-    }
-
-    rocketManager.ApplyForceToAllActiveBodies(rigidbodyAccessor, DragAcceleration / phase.FVessel.FMass, true);
+    const RocketDrag::ForceAndMoment drag = RocketDrag::Sum(parts.data(), (int)parts.size(), q, vHat, phase.FVessel.FPosition);
+    rocketManager.ApplyForceToAllActiveBodies(rigidbodyAccessor, drag.FForce / phase.FVessel.FMass, true);
 
     const RigidbodyModule* rootBody = rigidbodyAccessor[rocketManager.RootId()];
     AssertRelease(rootBody != nullptr);
-    Physics::AddTorqueToBody(rootBody->BodyHandle(), WeathercockTorque);
+    Physics::AddTorqueToBody(rootBody->BodyHandle(), drag.FTorque);
 
     return true;
 }
@@ -142,47 +120,17 @@ bool ComputeDragForDebris(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
             continue;
 
         const EntityId RootId = rocketManager.RootIdForDebrisIndex(debrisIndex);
-        vec3 DragAcceleration, WeathercockTorque;
+        std::vector<RocketDrag::Part> parts;
+        parts.reserve(rocketManager.DebrisPartSize(debrisIndex));
         forrange(i, 0, rocketManager.DebrisPartSize(debrisIndex))
-        {
-            const EntityId& partId = rocketManager.DebrisPartId(debrisIndex, i);
+            AppendPart(rigidbodyAccessor, rocketPartAeroAccessor, rocketManager.DebrisPartId(debrisIndex, i), parts);
 
-            // Extract Drag info
-            const RocketPartAeroModule* partAeroModule = rocketPartAeroAccessor[partId];
-            if (partAeroModule == nullptr)
-                continue;
-
-            // Compute Nose Dir and Center of pressure
-            const RigidbodyModule* rootBody = rigidbodyAccessor[partId];
-            AssertRelease(rootBody != nullptr);
-
-            quat bodyOrientation;
-            bool bBodyOrientation = Physics::GetBodyOrientation(rootBody->BodyHandle(), bodyOrientation);
-            AssertRelease(bBodyOrientation);
-
-            vec3 partCom;
-            bool bBodyCom = Physics::GetBodyCenterOfMass(rootBody->BodyHandle(), partCom);
-            AssertRelease(bBodyCom);
-
-            // Center of pressure
-            const vec3 cop = partCom + ((mat4)bodyOrientation * vec4::MakeHomogeneousDirectionVec4(partAeroModule->CenterOfPressureOffset())).xyz();
-
-            // get the nose direction
-            const vec3 partNose = ((mat4)bodyOrientation).Column(1).xyz();
-
-            // Compute Part acceleration and weathercock torque
-            vec3 partDragAcceleration, partWeathercockTorque;
-            ComputeDragAccelerationAndWeathercockTorque(*partAeroModule, q, partNose, vHat, cop, group.FPosition, partDragAcceleration, partWeathercockTorque);
-
-            DragAcceleration += partDragAcceleration;
-            WeathercockTorque += partWeathercockTorque;
-        }
-
-        rocketManager.ApplyForceToAllBodiesInDebrisIndex(rigidbodyAccessor, debrisIndex, DragAcceleration / group.FMass, true);
+        const RocketDrag::ForceAndMoment drag = RocketDrag::Sum(parts.data(), (int)parts.size(), q, vHat, group.FPosition);
+        rocketManager.ApplyForceToAllBodiesInDebrisIndex(rigidbodyAccessor, debrisIndex, drag.FForce / group.FMass, true);
 
         const RigidbodyModule* rootBody = rigidbodyAccessor[RootId];
         AssertRelease(rootBody != nullptr);
-        Physics::AddTorqueToBody(rootBody->BodyHandle(), WeathercockTorque);
+        Physics::AddTorqueToBody(rootBody->BodyHandle(), drag.FTorque);
     }
 
     return true;
