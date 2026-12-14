@@ -41,6 +41,8 @@ void NozzleEngineModule::SaveLoad(Chunk& parChunk)
     parent_type::SaveLoad(parChunk);
 
     parChunk & FThrottle;
+    parChunk & FAssociatedFuelTank;
+    parChunk & FbActivated;
 }
 
 NozzleEngineModule::NozzleEngineModule()

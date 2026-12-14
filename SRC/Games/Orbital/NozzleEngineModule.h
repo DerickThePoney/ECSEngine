@@ -61,11 +61,15 @@ public:
     bool IsActivated() const { return FbActivated; }
     void Activate();
 
+    const vec3& PropulsionApplied() const { return FPropulsionAppliedThisFrame; }
+    void SetPropulsionApplied(const vec3& Value) { FPropulsionAppliedThisFrame = Value; }
+
 protected:
     void VirtualInit(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters) override;
 
 private:
     EntityId FAssociatedFuelTank;
+    vec3 FPropulsionAppliedThisFrame;
     float FThrottle = 0.f;
     bool FbActivated = false;
 };
