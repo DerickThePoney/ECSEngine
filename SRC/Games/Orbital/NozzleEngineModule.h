@@ -56,8 +56,12 @@ public:
     float Throttle() const { return FThrottle; }
     void SetThrottle(float Value);
 
+    bool IsActivated() const { return FbActivated; }
+    void Activate();
+
 private:
     float FThrottle = 0.f;
+    bool FbActivated = false;
 };
 
 } // namespace ECSEngine

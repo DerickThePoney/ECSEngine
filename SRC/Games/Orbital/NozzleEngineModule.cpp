@@ -91,4 +91,13 @@ void NozzleEngineModule::SetThrottle(float Value)
     FThrottle = Clamp01(Value);
 }
 
+void NozzleEngineModule::Activate()
+{
+    FbActivated = true;
+    if (OffOnBoosters())
+    {
+        SetThrottle(1.f);
+    }
+}
+
 } // namespace ECSEngine

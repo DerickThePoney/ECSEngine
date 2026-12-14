@@ -65,6 +65,11 @@ void RocketThrustSystem::VirtualUpdate()
 
         NozzleEngineModule* nozzleEngine = nozzleEngineAccessor[EngineId];
         AssertRelease(nozzleEngine != nullptr);
+        if (!nozzleEngine->IsActivated())
+        {
+            continue;
+        }
+
         nozzleEngine->SetThrottle(rocketManager.RocketThrottle());
 
         if (nozzleEngine->Throttle() <= 0.f)
