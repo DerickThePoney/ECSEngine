@@ -24,6 +24,8 @@ struct RocketPartRecipe
     std::string FEntityTemplateName;
     const EntityTemplate* FEntityTemplate = nullptr;
 
+    i32 FParentIndex = -1;
+
     ERocketPartJoint FJointType = ERocketPartJoint::NONE;
     Physics::BallJointConfig FBallConfig;
     Physics::WeldJointConfig FWeldConfig;
@@ -39,6 +41,7 @@ struct RocketPartRecipe
     SERIALIZE()
     {
         PROPERTYFIELD(EntityTemplateName, "");
+        PROPERTYFIELD(ParentIndex, -1);
         PROPERTYFIELD(JointType, ERocketPartJoint::NONE);
         PROPERTYFIELD(BallConfig, Physics::BallJointConfig{ });
         PROPERTYFIELD(WeldConfig, Physics::WeldJointConfig{ });

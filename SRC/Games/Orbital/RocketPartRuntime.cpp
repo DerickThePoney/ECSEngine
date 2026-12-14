@@ -28,12 +28,20 @@ bool BuildRocketRuntime(RocketPartGroup& OutGroup, const RocketRecipe& Recipe, c
 
     ModuleParameters::ParameterContainer parameters;
     parameters.Set<ModuleParameters::EulerAnglesXYZ>(EulerAngles);
-    vec3 CurrentPosition = Position;
+    std::vector<vec3> PartsPosition;
+    PartsPosition.reserve(Recipe.FRocketPartRecipes.size());
     forrange(i, 0, Recipe.FRocketPartRecipes.size())
     {
         const RocketPartRecipe& partRecipe = Recipe.FRocketPartRecipes[i];
+        i32 ParentIndex = partRecipe.FParentIndex;
+        AssertRelease(ParentIndex < (i32)i);
 
-        if (i > 0 && partRecipe.FJointType != ERocketPartJoint::NONE)
+        vec3 CurrentPosition;
+        if (i == 0)
+        {
+            CurrentPosition = Position;
+        }
+        else if (partRecipe.FJointType != ERocketPartJoint::NONE)
         {
             const Physics::JointConfig* JointConfig = &partRecipe.FBallConfig.FCommon;
             if (partRecipe.FJointType == ERocketPartJoint::WELD)
@@ -42,8 +50,13 @@ bool BuildRocketRuntime(RocketPartGroup& OutGroup, const RocketRecipe& Recipe, c
             }
 
             const mat4 R = EulerAnglesXYZ(EulerAngles.x, EulerAngles.y, EulerAngles.z); // rotation only
-            CurrentPosition = CurrentPosition + (R * vec4::MakeHomogeneousDirectionVec4(JointConfig->FAnchorALocal - JointConfig->FAnchorBLocal)).xyz();
+            CurrentPosition = PartsPosition[ParentIndex] + (R * vec4::MakeHomogeneousDirectionVec4(JointConfig->FAnchorALocal - JointConfig->FAnchorBLocal)).xyz();
         }
+        else
+        {
+            AssertNotReachedMsg(std::format("The current part {} has no joint thus no position.", i).c_str());
+        }
+        PartsPosition.push_back(CurrentPosition);
 
         parameters.Set<ModuleParameters::Position>(CurrentPosition);
 
@@ -58,12 +71,9 @@ bool BuildRocketRuntime(RocketPartGroup& OutGroup, const RocketRecipe& Recipe, c
         part.FId = EntityFactory::RequestCreateEntity(partRecipe.FEntityTemplate, parameters);
         AssertRelease(part.FId.Valid());
 
-        if (i > 0)
+        if (ParentIndex >= 0)
         {
-            part.FParent = i - 1;
-            i32 ParentIndex = part.FParent;
-            if (OutGroup.FParts[ParentIndex].FRole == ERocketPartRole::ENGINE)
-                ParentIndex = OutGroup.FParts[ParentIndex].FFuelTankIndex;
+            part.FParent = ParentIndex;
 
             const EntityId ParentId = OutGroup.FParts[ParentIndex].FId;
             switch (part.FJointType)

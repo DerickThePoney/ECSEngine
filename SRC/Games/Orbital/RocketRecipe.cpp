@@ -30,7 +30,8 @@ void RocketPartRecipe::DrawInEditor()
         EDITOR_PROPERTY_SIMPLE("Fuel tank part index", FFuelTankIndex);
     }
 
-    ImGui::SeparatorText("Joint type");
+    ImGui::SeparatorText("Joint");
+    ImGui::InputInt("ParentIndex", &FParentIndex);
     value = (int)FJointType;
     ImGui::RadioButton("NO JOINT", &value, 0);
     ImGui::SameLine();

@@ -65,10 +65,13 @@ void RocketManagerModuleTemplate::VirtualPostLoad()
         if (i == 0)
         {
             AssertReleaseMsg(part.FJointType == ERocketPartJoint::NONE, "Rocket part 0 must have no joint");
+            AssertReleaseMsg(part.FParentIndex == -1, "Rocket part 0 must have no parent");
         }
         else
         {
             AssertReleaseMsg(part.FJointType != ERocketPartJoint::NONE, std::format("Rocket part {} must have a joint", i).c_str());
+            const bool bParentInRange = part.FParentIndex >= 0 && part.FParentIndex < i;
+            AssertReleaseMsg(bParentInRange, std::format("Rocket part {} parent index is out of range", i).c_str());
         }
 
         if (part.FRole == ERocketPartRole::ENGINE)
