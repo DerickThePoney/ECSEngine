@@ -31,9 +31,8 @@ struct RocketFlightPhaseSample
     mat3 FInertiaWorld;
     bool FbInertiaValid = false;
 
-    EntityId FActiveEngine;
-    EntityId FActiveEngineFuelTank;
-    Physics::PhysicsJointHandle FActiveEngineJoint;
+    std::vector<EntityId> FActiveEngines;
+    std::vector<Physics::PhysicsJointHandle> FActiveEngineJoints;
 
     EntityId FParentId;
     vec3 FParentPosition;

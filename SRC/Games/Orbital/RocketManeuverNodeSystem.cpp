@@ -8,12 +8,13 @@
 #include "ECSCore/ModuleAccessor.h"
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
+#include "FuelTankModule.h"
 #include "NozzleEngineModule.h"
 #include "PlaceManeuverNodeMessage.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RocketManagerModule.h"
-#include "RocketTrajectoryDrawerSystem.h"
 #include "RocketTrajectoryDrawConfig.h"
+#include "RocketTrajectoryDrawerSystem.h"
 #include "TimeWarpManager.h"
 
 namespace ECSEngine
@@ -21,14 +22,28 @@ namespace ECSEngine
 
 namespace
 {
-void ComputeTimeToBurn(RocketManagerModule& rocket, const ModuleAccessor<RigidbodyModule>& rigidbodyAccessor, const ModuleAccessor<NozzleEngineModule>& engineAccessor)
+void ComputeTimeToBurn(RocketManagerModule& rocket,
+      const ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
+      const ModuleAccessor<NozzleEngineModule>& engineAccessor,
+      const ModuleAccessor<FuelTankModule>& fuelTankAccessor)
 {
     ManeuverNode& node = rocket.GetManeuverNode();
 
     float mass = 0.f;
-    const EntityId engineId = rocket.ActiveEngine();
-    const NozzleEngineModule* engine = engineId.Valid() ? engineAccessor[engineId] : nullptr;
-    const float thrust = (engine != nullptr) ? engine->MaxThrust() : 0.f;
+
+    std::vector<EntityId> Engines;
+    rocket.ActiveEngines(Engines);
+    float thrust = 0.f;
+    foreachitemconst(engineId, Engines)
+    {
+        const NozzleEngineModule* engine = engineId.Valid() ? engineAccessor[engineId] : nullptr;
+        if (engine == nullptr || !engine->IsActivated())
+            continue;
+        const FuelTankModule* fuelTank = fuelTankAccessor[engine->AssociatedFuelTank()];
+        if (fuelTank == nullptr || fuelTank->IsTankEmpty())
+            continue;
+        thrust += engine->MaxThrust();
+    }
     if (!rocket.ComputeActiveTotalMass(rigidbodyAccessor, mass) || mass <= 0.f || thrust <= 1.e-4f)
     {
         node.SetTimeToBurn(node.TimeToNode());
@@ -47,6 +62,7 @@ RocketManeuverNodeSystem::RocketManeuverNodeSystem()
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
     RegisterDependency<NozzleEngineModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<FuelTankModule>(EEntityWorlds::STANDARD);
 }
 
 void RocketManeuverNodeSystem::VirtualUpdate()
@@ -56,15 +72,16 @@ void RocketManeuverNodeSystem::VirtualUpdate()
     ModuleAccessor<RocketManagerModule> rocketManagerAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<NozzleEngineModule> engineAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<FuelTankModule> fuelTankAccessor(EEntityWorlds::STANDARD);
 
-    auto placeNode = [&rocketManagerAccessor, &rigidbodyAccessor, &engineAccessor](const PlaceManeuverNodeMessage& message)
+    auto placeNode = [&rocketManagerAccessor, &rigidbodyAccessor, &engineAccessor, &fuelTankAccessor](const PlaceManeuverNodeMessage& message)
     {
         foreachitem(rocket, rocketManagerAccessor)
         {
             ManeuverNode& node = rocket.GetManeuverNode();
             node.SetTimeToNode(message.FPathHoverTime);
             node.SetActive(true);
-            ComputeTimeToBurn(rocket, rigidbodyAccessor, engineAccessor);
+            ComputeTimeToBurn(rocket, rigidbodyAccessor, engineAccessor, fuelTankAccessor);
         }
     };
     GenericMessageManager::Instance().ProcessMessages<GenericMessageId::PLACE_MANEUVER_NODE, PlaceManeuverNodeMessage>(placeNode);

@@ -234,33 +234,30 @@ const EntityId& RocketManagerModule::ActivePartId(u32 Index) const
     return FActive.FParts[Index].FId;
 }
 
-const EntityId RocketManagerModule::ActiveEngine() const
+void RocketManagerModule::ActiveEngines(std::vector<EntityId>& OutResult) const
 {
-    i32 EngineIndex = ActiveEnginePartIndex();
-    if (EngineIndex == -1)
-        return EntityId();
-
-    return FActive.FParts[EngineIndex].FId;
+    OutResult.clear();
+    OutResult.reserve(FActive.FParts.size());
+    reverseforrange(i, 0, FActive.FParts.size())
+    {
+        if (FActive.FParts[i].FRole == ERocketPartRole::ENGINE)
+        {
+            OutResult.push_back(FActive.FParts[i].FId);
+        }
+    }
 }
 
-const EntityId RocketManagerModule::ActiveEngineFuelTank() const
+void RocketManagerModule::ActiveEngineJointHandles(std::vector<Physics::PhysicsJointHandle>& OutResult) const
 {
-    i32 EngineIndex = ActiveEnginePartIndex();
-    if (EngineIndex == -1)
-        return EntityId();
-
-    const i32 tankSlot = FindPartSlot(FActive, FActive.FParts[EngineIndex].FFuelTankIndex);
-    AssertRelease(tankSlot >= 0);
-    return FActive.FParts[tankSlot].FId;
-}
-
-const Physics::PhysicsJointHandle RocketManagerModule::ActiveEngineJointHandle() const
-{
-    i32 EngineIndex = ActiveEnginePartIndex();
-    if (EngineIndex == -1)
-        return Physics::PhysicsJointHandle();
-
-    return FActive.FParts[EngineIndex].FJointHandle;
+    OutResult.clear();
+    OutResult.reserve(FActive.FParts.size());
+    reverseforrange(i, 0, FActive.FParts.size())
+    {
+        if (FActive.FParts[i].FRole == ERocketPartRole::ENGINE)
+        {
+            OutResult.push_back(FActive.FParts[i].FJointHandle);
+        }
+    }
 }
 
 const EntityId RocketManagerModule::RootId() const
@@ -418,32 +415,6 @@ bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAcce
 
 template bool RocketManagerModule::Stage<ModuleAccessor<RigidbodyModule>, ModuleAccessor<NozzleEngineModule>>(const ModuleAccessor<RigidbodyModule>&,
       ModuleAccessor<NozzleEngineModule>&);
-
-i32 RocketManagerModule::ActiveEnginePartIndex() const
-{
-    reverseforrange(i, 0, FActive.FParts.size())
-    {
-        if (FActive.FParts[i].FRole == ERocketPartRole::ENGINE)
-        {
-            return i;
-        }
-    }
-
-    return -1;
-}
-
-i32 RocketManagerModule::NextDecouplerIndex() const
-{
-    reverseforrange(i, 0, FActive.FParts.size())
-    {
-        if (FActive.FParts[i].FbDecoupler)
-        {
-            return i;
-        }
-    }
-
-    return -1;
-}
 
 void RocketManagerModule::SetRocketThrottle(const float Value)
 {

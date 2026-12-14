@@ -61,9 +61,11 @@ void FillRootOrientation(RocketFlightPhaseSample& phase, RocketManagerModule& ro
 
 void FillEngines(RocketFlightPhaseSample& phase, RocketManagerModule& rocket)
 {
-    phase.FActiveEngine = rocket.ActiveEngine();
-    phase.FActiveEngineFuelTank = rocket.ActiveEngineFuelTank();
-    phase.FActiveEngineJoint = rocket.ActiveEngineJointHandle();
+    phase.FActiveEngines.clear();
+    rocket.ActiveEngines(phase.FActiveEngines);
+    phase.FActiveEngineJoints.clear();
+    rocket.ActiveEngineJointHandles(phase.FActiveEngineJoints);
+    AssertRelease(phase.FActiveEngineJoints.size() == phase.FActiveEngines.size());
 }
 
 void FillInertia(RocketFlightPhaseSample& phase, RocketManagerModule& rocket, ModuleAccessor<RigidbodyModule>& rigidbodies)
@@ -250,9 +252,8 @@ void RocketFlightSampleDataSystem::CapturePostPhysics()
 
         FillVessel(postPhysics.FVessel, rocket, rigidbodies);
         FillRootOrientation(postPhysics, rocket, rigidbodies);
-        postPhysics.FActiveEngine = preForce.FActiveEngine;
-        postPhysics.FActiveEngineFuelTank = preForce.FActiveEngineFuelTank;
-        postPhysics.FActiveEngineJoint = preForce.FActiveEngineJoint;
+        postPhysics.FActiveEngines = preForce.FActiveEngines;
+        postPhysics.FActiveEngineJoints = preForce.FActiveEngineJoints;
         postPhysics.FInertiaWorld = preForce.FInertiaWorld;
         postPhysics.FbInertiaValid = preForce.FbInertiaValid;
         FillOrbit(postPhysics, rocket, rigidbodies, bodySamples, gravities, atmospheres);

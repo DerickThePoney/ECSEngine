@@ -142,9 +142,8 @@ public:
     u32 ActivePartsSize() const { return FActive.FParts.size(); }
     const EntityId& ActivePartId(u32 Index) const;
 
-    const EntityId ActiveEngine() const;
-    const EntityId ActiveEngineFuelTank() const;
-    const Physics::PhysicsJointHandle ActiveEngineJointHandle() const;
+    void ActiveEngines(std::vector<EntityId>& OutResult) const;
+    void ActiveEngineJointHandles(std::vector<Physics::PhysicsJointHandle>& OutResult) const;
     const EntityId RootId() const;
     const EntityId RootIdForDebrisIndex(u32 Index) const;
 
@@ -225,9 +224,6 @@ private:
 
 protected:
     void VirtualInit(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters) override;
-
-    i32 ActiveEnginePartIndex() const;
-    i32 NextDecouplerIndex() const;
 
 private:
     ManeuverNode FManeuverNode;

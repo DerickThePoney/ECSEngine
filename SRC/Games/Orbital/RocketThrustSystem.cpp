@@ -48,33 +48,52 @@ void RocketThrustSystem::VirtualUpdate()
 
     AssertRelease(rocketManagerAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
     const float DT = TimeManager::GameplayDeltaTime();
+
+    // 1. Set the throttle
     foreachitem(rocketManager, rocketManagerAccessor)
     {
-        const RocketFlightSampledDataModule* sample = sampleAccessor[rocketManager.UnitId()];
-        AssertRelease(sample != nullptr);
-        const EntityId EngineId = sample->PreForce().FActiveEngine;
-        if (!EngineId.Valid())
+        std::vector<EntityId> RocketEngines;
+        rocketManager.ActiveEngines(RocketEngines);
+        if (RocketEngines.empty())
             continue;
 
-        NozzleEngineModule* nozzleEngine = nozzleEngineAccessor[EngineId];
-        AssertRelease(nozzleEngine != nullptr);
-        if (!nozzleEngine->IsActivated())
+        foreachitemconst(EngineId, RocketEngines)
         {
+            NozzleEngineModule* nozzleEngine = nozzleEngineAccessor[EngineId];
+            AssertRelease(nozzleEngine != nullptr);
+            if (!nozzleEngine->IsActivated())
+            {
+                continue;
+            }
+
+            nozzleEngine->SetThrottle(rocketManager.RocketThrottle());
+        }
+    }
+
+    // 2. Push the rocket
+    foreachitem(nozzleEngine, nozzleEngineAccessor)
+    {
+        const EntityId EngineId = nozzleEngine.UnitId();
+        if (!nozzleEngine.IsActivated())
+        {
+            nozzleEngine.SetPropulsionApplied(vec3(0.f));
             continue;
         }
 
-        const EntityId FuelTankId = nozzleEngine->AssociatedFuelTank();
+        if (nozzleEngine.Throttle() <= 0.f)
+        {
+            nozzleEngine.SetPropulsionApplied(vec3(0.f));
+            continue;
+        }
+
+        const EntityId FuelTankId = nozzleEngine.AssociatedFuelTank();
         AssertRelease(FuelTankId.Valid());
         FuelTankModule* fuelTankBody = bodyTankAccessor[FuelTankId];
         AssertRelease(fuelTankBody != nullptr);
 
         if (fuelTankBody->IsTankEmpty())
-            continue;
-
-        nozzleEngine->SetThrottle(rocketManager.RocketThrottle());
-
-        if (nozzleEngine->Throttle() <= 0.f)
         {
+            nozzleEngine.SetPropulsionApplied(vec3(0.f));
             continue;
         }
 
@@ -86,22 +105,49 @@ void RocketThrustSystem::VirtualUpdate()
 
         // burn fuel and update body mass
         const float CurrentRemainingFuelMass = fuelTankBody->CurrentRemainingFuelMass();
-        const float FuelFlow = nozzleEngine->FuelFlow() * DT;
+        const float FuelFlow = nozzleEngine.FuelFlow() * DT;
         fuelTankBody->SetCurrentRemainingFuelMass(Max(0.f, CurrentRemainingFuelMass - FuelFlow));
 
         const float ConsumptionRatio = (FuelFlow > 1e-6f) ? Clamp01((CurrentRemainingFuelMass - fuelTankBody->CurrentRemainingFuelMass()) / FuelFlow) : 0.f;
 
-        const float Prop = ConsumptionRatio * nozzleEngine->Throttle() * nozzleEngine->MaxThrust();
+        const float Prop = ConsumptionRatio * nozzleEngine.Throttle() * nozzleEngine.MaxThrust();
         vec3 PropulsionForce = (mat4(BodyOrientation) * vec4(0.f, Prop, 0.f, 0.f)).xyz();
         Physics::AddForceToBody(NozzleBody->BodyHandle(), PropulsionForce, false);
+        nozzleEngine.SetPropulsionApplied(PropulsionForce);
+    }
 
-        // Subtract this tick of thrust from the maneuver command. Gravity and drag stay in the propagated state.
+    // 3. Consumme the maneuver node
+    foreachitem(rocketManager, rocketManagerAccessor)
+    {
+        const RocketFlightSampledDataModule* sample = sampleAccessor[rocketManager.UnitId()];
+        AssertRelease(sample != nullptr);
+
         ManeuverNode& maneuverNode = rocketManager.GetManeuverNode();
         const RocketFlightPhaseSample& phase = sample->PreForce();
         const float mass = phase.FVessel.FMass;
-        if (maneuverNode.Active() && phase.FVessel.FbValid && phase.FbParentPoseValid && mass > 0.f)
+        if (!(maneuverNode.Active() && phase.FVessel.FbValid && phase.FbParentPoseValid && mass > 0.f))
         {
-            const vec3 WorldDV = PropulsionForce * DT / mass;
+            continue;
+        }
+
+        std::vector<EntityId> RocketEngines;
+        rocketManager.ActiveEngines(RocketEngines);
+        if (RocketEngines.empty())
+            continue;
+
+        foreachitemconst(EngineId, RocketEngines)
+        {
+            NozzleEngineModule* nozzleEngine = nozzleEngineAccessor[EngineId];
+            AssertRelease(nozzleEngine != nullptr);
+            if (!nozzleEngine->IsActivated())
+            {
+                continue;
+            }
+
+            // Subtract this tick of thrust from the maneuver command. Gravity and drag stay in the propagated state.
+            if (LengthSq(nozzleEngine->PropulsionApplied()) < 1e-4f)
+                continue;
+            const vec3 WorldDV = nozzleEngine->PropulsionApplied() * DT / mass;
             vec3 relativePosition;
             vec3 relativeVelocity;
             bool bHaveFrame = false;

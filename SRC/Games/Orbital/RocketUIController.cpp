@@ -26,7 +26,7 @@ namespace ECSEngine
 {
 namespace UI
 {
-using AccessHelpers = ScopedModuleAccessor<      MC<RocketManagerModule, EEntityWorlds::STANDARD>,
+using AccessHelpers = ScopedModuleAccessor<MC<RocketManagerModule, EEntityWorlds::STANDARD>,
       MC<RocketFlightSampledDataModule, EEntityWorlds::STANDARD>,
       MC<RigidbodyModule, EEntityWorlds::STANDARD>,
       MC<PlanetGravityModule, EEntityWorlds::STANDARD>,
@@ -143,7 +143,8 @@ void RocketUIController::VirtualUpdate()
             else
                 ImGui::Text("Time to burn : %.3f s", node.TimeToBurn());
 
-            const NozzleEngineModule* burnEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngine);
+            // TODO PROPERLY
+            const NozzleEngineModule* burnEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngines[0]);
             const float burnThrust = (burnEngine != nullptr) ? burnEngine->MaxThrust() : 0.f;
             const float burnMass = phase.FVessel.FMass;
             const float deltaV = Length(node.BurnCommand());
@@ -175,7 +176,12 @@ void RocketUIController::VirtualUpdate()
         ImGui::SliderFloat("Rocket throttle", &CurrentThrottle, 0.f, 1.f);
         rocketManager.SetRocketThrottle(CurrentThrottle);
 
-        FuelTankModule* fuelTank = accessHelpers.GetModule<FuelTankModule>(phase.FActiveEngineFuelTank);
+        // TODO PROPERLY
+        NozzleEngineModule* nozzleEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngines[0]);
+        AssertRelease(nozzleEngine != nullptr);
+
+        // TODO PROPERLY
+        FuelTankModule* fuelTank = accessHelpers.GetModule<FuelTankModule>(nozzleEngine->AssociatedFuelTank());
         AssertRelease(fuelTank != nullptr);
         float RemainingFuelMass = fuelTank->CurrentRemainingFuelMass();
         ImGui::ProgressBar(RemainingFuelMass / fuelTank->GetMaxFuelMass(), vec2(-1.f, 0.f), std::format("Remaining fuel mass {}", RemainingFuelMass).c_str());
@@ -187,8 +193,6 @@ void RocketUIController::VirtualUpdate()
         const float Weight = Mass * Length(rocketManager.LastTurnGravity());
         const float TWR = (Weight > 1e-4f) ? Thrust / Weight : 0.f;
 
-        NozzleEngineModule* nozzleEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngine);
-        AssertRelease(nozzleEngine != nullptr);
         const float RemainingDV = nozzleEngine->ISP() * 9.80665 * log(Mass / (Mass - RemainingFuelMass));
         ImGui::Text("Thrust to weight ratio: %.3f", TWR);
         ImGui::Text("Remaining DV: %.3f", RemainingDV);
