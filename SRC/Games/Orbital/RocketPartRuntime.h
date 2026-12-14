@@ -9,6 +9,7 @@ namespace ECSEngine
 struct RocketPart
 {
     EntityId FId = EntityId();
+    i32 FRecipeIndex = -1;
     i32 FParent = -1;
     Physics::PhysicsJointHandle FJointHandle;
 

@@ -60,7 +60,8 @@ bool BuildRocketRuntime(RocketPartGroup& OutGroup, const RocketRecipe& Recipe, c
 
         parameters.Set<ModuleParameters::Position>(CurrentPosition);
 
-        RocketPart& part = OutGroup.FParts.emplace_back(RocketPart{ .FJointType = partRecipe.FJointType,
+        RocketPart& part = OutGroup.FParts.emplace_back(RocketPart{ .FRecipeIndex = static_cast<i32>(i),
+              .FJointType = partRecipe.FJointType,
               .FbDecoupler = partRecipe.FbDecoupler,
               .FSeparationSpeed = partRecipe.FSeparationSpeed,
               .FRole = partRecipe.FRole,

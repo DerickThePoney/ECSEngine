@@ -154,8 +154,10 @@ public:
     bool WantsStaging() const { return FbWantsStaging; }
     void SetStaging(bool Value) { FbWantsStaging = Value; }
 
-    template<typename RigidbodyAccessor>
-    bool Stage(const RigidbodyAccessor& Rigidbodies);
+    template<typename RigidbodyAccessor, typename EngineAccessor>
+    bool Stage(const RigidbodyAccessor& Rigidbodies, EngineAccessor& Engines);
+
+    i32 CurrentStagingGroupIndex() const { return FCurrentStagingGroupIndex; }
 
     void IncrementDebrisLifetime(const float DT);
     float LifetimeForDebrisIndex(u32 Index) const;
@@ -238,6 +240,8 @@ private:
         float FLifetime = 0.f;
     };
     std::vector<Debris> FDebris;
+
+    i32 FCurrentStagingGroupIndex = 0;
 
     vec3 FLastTurnGravity = vec3(0.f, -1.f, 0.f);
 

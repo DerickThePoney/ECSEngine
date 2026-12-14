@@ -75,6 +75,37 @@ void MarkDroppedSubtree(const std::vector<RocketPartRecipe>& parts, u32 root, st
             dropped[i] = true;
     }
 }
+
+i32 FindPartSlot(const RocketPartGroup& group, i32 recipeIndex)
+{
+    forrange(i, 0, group.FParts.size())
+    {
+        if (group.FParts[i].FRecipeIndex == recipeIndex)
+            return static_cast<i32>(i);
+    }
+    return -1;
+}
+
+bool LivePartReaches(const RocketPartGroup& group, i32 startRecipe, i32 targetRecipe)
+{
+    i32 current = startRecipe;
+    while (current >= 0)
+    {
+        if (current == targetRecipe)
+            return true;
+
+        const i32 slot = FindPartSlot(group, current);
+        if (slot < 0)
+            return false;
+
+        const i32 parent = group.FParts[slot].FParent;
+        if (parent >= current)
+            return false;
+
+        current = parent;
+    }
+    return false;
+}
 } // namespace
 
 void RocketManagerModuleTemplate::VirtualPostLoad()
@@ -218,9 +249,9 @@ const EntityId RocketManagerModule::ActiveEngineFuelTank() const
     if (EngineIndex == -1)
         return EntityId();
 
-    i32 TankIndex = FActive.FParts[EngineIndex].FFuelTankIndex;
-    AssertRelease(TankIndex >= 0 && TankIndex < FActive.FParts.size());
-    return FActive.FParts[TankIndex].FId;
+    const i32 tankSlot = FindPartSlot(FActive, FActive.FParts[EngineIndex].FFuelTankIndex);
+    AssertRelease(tankSlot >= 0);
+    return FActive.FParts[tankSlot].FId;
 }
 
 const Physics::PhysicsJointHandle RocketManagerModule::ActiveEngineJointHandle() const
@@ -295,52 +326,98 @@ const EntityId& RocketManagerModule::DebrisPartId(u32 DebrisIndex, u32 PartIndex
     return FDebris[DebrisIndex].FDebrisParts.FParts[PartIndex].FId;
 }
 
-template<typename RigidbodyAccessor>
-bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies)
+template<typename RigidbodyAccessor, typename EngineAccessor>
+bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAccessor& Engines)
 {
     if (!FbWantsStaging)
         return false;
+
     FbWantsStaging = false;
 
-    i32 DecouplerIndex = NextDecouplerIndex();
-    if (DecouplerIndex == -1)
+    const RocketManagerModuleTemplate* moduleTemplate = Template<RocketManagerModuleTemplate>();
+
+    if (FCurrentStagingGroupIndex >= moduleTemplate->Recipe().FStagingGroups.size())
         return false;
 
-    const RigidbodyModule* RootBody = Rigidbodies[FActive.FParts[DecouplerIndex - 1].FId];
-    AssertRelease(RootBody != nullptr);
-    quat Orientation;
-    if (!Physics::GetBodyOrientation(RootBody->BodyHandle(), Orientation))
-        return false;
-
-    Debris& newDebrisGroup = FDebris.emplace_back();
-    forrange(i, DecouplerIndex, FActive.FParts.size())
+    const StagingGroup& CurrentStage = moduleTemplate->Recipe().FStagingGroups[FCurrentStagingGroupIndex];
+    foreachitemconst(engine, CurrentStage.FEnginesToActivate)
     {
-        newDebrisGroup.FDebrisParts.FParts.push_back(FActive.FParts[i]);
-    }
-    FActive.FParts.resize(DecouplerIndex);
+        const i32 engineSlot = FindPartSlot(FActive, static_cast<i32>(engine));
+        AssertRelease(engineSlot >= 0);
+        NozzleEngineModule* engineModule = Engines[FActive.FParts[engineSlot].FId];
+        AssertRelease(engineModule != nullptr);
 
-    foreachitem(part, newDebrisGroup.FDebrisParts.FParts)
+        engineModule->Activate();
+    }
+
+    vec3 ActivePartsSeparationVelocity(0.f);
+    foreachitemconst(decoupler, CurrentStage.FPartsToDecouple)
     {
-        part.FParent -= DecouplerIndex;
-        if (part.FRole == ERocketPartRole::ENGINE)
-            part.FFuelTankIndex -= DecouplerIndex;
+        const i32 decouplerSlot = FindPartSlot(FActive, static_cast<i32>(decoupler));
+        AssertRelease(decouplerSlot >= 0);
+        const i32 parentSlot = FindPartSlot(FActive, FActive.FParts[decouplerSlot].FParent);
+        AssertRelease(parentSlot >= 0);
+        const RigidbodyModule* RootBody = Rigidbodies[FActive.FParts[parentSlot].FId];
+        AssertRelease(RootBody != nullptr);
+        quat Orientation;
+        if (!Physics::GetBodyOrientation(RootBody->BodyHandle(), Orientation))
+            return false;
+
+        vec3 SeparationDirection;
+        const RocketPartRecipe& partRecipe = moduleTemplate->Recipe().FRocketPartRecipes[decoupler];
+        switch (partRecipe.FJointType)
+        {
+        case ERocketPartJoint::BALL:
+            SeparationDirection = partRecipe.FBallConfig.FCommon.FAnchorALocal - partRecipe.FBallConfig.FCommon.FAnchorBLocal;
+            break;
+        case ERocketPartJoint::WELD:
+            SeparationDirection = partRecipe.FWeldConfig.FCommon.FAnchorALocal - partRecipe.FWeldConfig.FCommon.FAnchorBLocal;
+            break;
+        case ERocketPartJoint::NONE:
+            AssertNotReached();
+        }
+
+        SeparationDirection = ((mat4)Orientation * vec4::MakeHomogeneousDirectionVec4(Normalize(SeparationDirection))).xyz();
+
+        Debris& newDebrisGroup = FDebris.emplace_back();
+        std::vector<RocketPart> remaining;
+        remaining.reserve(FActive.FParts.size());
+        forrange(i, 0, FActive.FParts.size())
+        {
+            RocketPart& part = FActive.FParts[i];
+            if (LivePartReaches(FActive, part.FRecipeIndex, static_cast<i32>(decoupler)))
+                newDebrisGroup.FDebrisParts.FParts.push_back(part);
+            else
+                remaining.push_back(part);
+        }
+        FActive.FParts.swap(remaining);
+
+        const i32 debrisRoot = FindPartSlot(newDebrisGroup.FDebrisParts, static_cast<i32>(decoupler));
+        AssertRelease(debrisRoot >= 0);
+        RocketPart& RootDebrisPart = newDebrisGroup.FDebrisParts.FParts[debrisRoot];
+        RootDebrisPart.FParent = -1;
+        foreachitem(part, newDebrisGroup.FDebrisParts.FParts) part.RefreshCb();
+        foreachitem(part, FActive.FParts) part.RefreshCb();
+
+        // Destroy the joint
+        Physics::DestroyJoint(RootDebrisPart.FJointHandle);
+
+        // Apply the separation speed
+        const vec3 SeparationVelocity = RootDebrisPart.FSeparationSpeed * SeparationDirection;
+        ActivePartsSeparationVelocity += SeparationVelocity;
+
+        ApplyImpulseToAllBodiesInGroup(Rigidbodies, newDebrisGroup.FDebrisParts, Invert(SeparationVelocity), true);
     }
-    RocketPart& RootDebrisPart = newDebrisGroup.FDebrisParts.FParts[0];
-    RootDebrisPart.FParent = -1;
 
-    // Destroy the joint
-    Physics::DestroyJoint(RootDebrisPart.FJointHandle);
+    ApplyImpulseToAllActiveBodies(Rigidbodies, ActivePartsSeparationVelocity, true);
 
-    // Apply the separation speed
-    const vec3 SeparationVelocity = RootDebrisPart.FSeparationSpeed * ((mat4)Orientation).Column(1).xyz();
-
-    ApplyImpulseToAllActiveBodies(Rigidbodies, SeparationVelocity, true);
-    ApplyImpulseToAllBodiesInGroup(Rigidbodies, newDebrisGroup.FDebrisParts, Invert(SeparationVelocity), true);
+    FCurrentStagingGroupIndex++;
 
     return true;
 }
 
-template bool RocketManagerModule::Stage<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&);
+template bool RocketManagerModule::Stage<ModuleAccessor<RigidbodyModule>, ModuleAccessor<NozzleEngineModule>>(const ModuleAccessor<RigidbodyModule>&,
+      ModuleAccessor<NozzleEngineModule>&);
 
 i32 RocketManagerModule::ActiveEnginePartIndex() const
 {
