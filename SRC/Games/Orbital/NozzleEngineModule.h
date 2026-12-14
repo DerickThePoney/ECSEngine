@@ -53,13 +53,19 @@ public:
 
     float FuelFlow() const;
 
+    const EntityId& AssociatedFuelTank() const { return FAssociatedFuelTank; }
+
     float Throttle() const { return FThrottle; }
     void SetThrottle(float Value);
 
     bool IsActivated() const { return FbActivated; }
     void Activate();
 
+protected:
+    void VirtualInit(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters) override;
+
 private:
+    EntityId FAssociatedFuelTank;
     float FThrottle = 0.f;
     bool FbActivated = false;
 };

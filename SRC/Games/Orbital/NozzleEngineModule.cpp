@@ -6,6 +6,7 @@
 #include "Common/SavingSystemImplementation.h"
 #include "ECSCore/ECSCorePropertyDrawer.h"
 #include "ECSCore/EntityTemplateManagerMethods.h"
+#include "ECSCore/ModuleParameters.h"
 #include "ECSCore/ModuleUtils.h"
 
 CEREAL_REGISTER_TYPE(ECSEngine::NozzleEngineModuleTemplate);
@@ -98,6 +99,13 @@ void NozzleEngineModule::Activate()
     {
         SetThrottle(1.f);
     }
+}
+
+void NozzleEngineModule::VirtualInit(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters)
+{
+    parent_type::VirtualInit(parUnitId, parParameters);
+
+    FAssociatedFuelTank = parParameters.Get_IFP<ModuleParameters::TargetId>(EntityId());
 }
 
 } // namespace ECSEngine

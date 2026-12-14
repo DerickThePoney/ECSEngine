@@ -26,12 +26,13 @@ bool BuildRocketRuntime(RocketPartGroup& OutGroup, const RocketRecipe& Recipe, c
     OutGroup.FParts.clear();
     OutGroup.FParts.reserve(Recipe.FRocketPartRecipes.size());
 
-    ModuleParameters::ParameterContainer parameters;
-    parameters.Set<ModuleParameters::EulerAnglesXYZ>(EulerAngles);
     std::vector<vec3> PartsPosition;
     PartsPosition.reserve(Recipe.FRocketPartRecipes.size());
     forrange(i, 0, Recipe.FRocketPartRecipes.size())
     {
+        ModuleParameters::ParameterContainer parameters;
+        parameters.Set<ModuleParameters::EulerAnglesXYZ>(EulerAngles);
+
         const RocketPartRecipe& partRecipe = Recipe.FRocketPartRecipes[i];
         i32 ParentIndex = partRecipe.FParentIndex;
         AssertRelease(ParentIndex < (i32)i);
@@ -67,6 +68,11 @@ bool BuildRocketRuntime(RocketPartGroup& OutGroup, const RocketRecipe& Recipe, c
               .FRole = partRecipe.FRole,
               .FFuelTankIndex = partRecipe.FFuelTankIndex });
         part.RefreshCb();
+
+        if (part.FRole == ERocketPartRole::ENGINE)
+        {
+            parameters.Set<ModuleParameters::TargetId>(OutGroup.FParts[part.FFuelTankIndex].FId);
+        }
 
         AssertRelease(partRecipe.FEntityTemplate != nullptr);
         part.FId = EntityFactory::RequestCreateEntity(partRecipe.FEntityTemplate, parameters);

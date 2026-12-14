@@ -56,19 +56,20 @@ void RocketThrustSystem::VirtualUpdate()
         if (!EngineId.Valid())
             continue;
 
-        const EntityId FuelTankId = sample->PreForce().FActiveEngineFuelTank;
-        FuelTankModule* fuelTankBody = bodyTankAccessor[FuelTankId];
-        AssertRelease(fuelTankBody != nullptr);
-
-        if (fuelTankBody->IsTankEmpty())
-            continue;
-
         NozzleEngineModule* nozzleEngine = nozzleEngineAccessor[EngineId];
         AssertRelease(nozzleEngine != nullptr);
         if (!nozzleEngine->IsActivated())
         {
             continue;
         }
+
+        const EntityId FuelTankId = nozzleEngine->AssociatedFuelTank();
+        AssertRelease(FuelTankId.Valid());
+        FuelTankModule* fuelTankBody = bodyTankAccessor[FuelTankId];
+        AssertRelease(fuelTankBody != nullptr);
+
+        if (fuelTankBody->IsTankEmpty())
+            continue;
 
         nozzleEngine->SetThrottle(rocketManager.RocketThrottle());
 
