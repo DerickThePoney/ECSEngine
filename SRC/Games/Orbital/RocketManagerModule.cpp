@@ -48,6 +48,35 @@ void RocketManagerModuleTemplate::VirtualDrawEditor()
     EDITOR_PROPERTY_SIMPLE("Debris cull radius", FDebrisCullRadius);
 }
 
+namespace
+{
+bool PartReaches(const std::vector<RocketPartRecipe>& parts, i32 start, i32 target)
+{
+    i32 current = start;
+    while (current >= 0 && static_cast<size_t>(current) < parts.size())
+    {
+        if (current == target)
+            return true;
+
+        const i32 parent = parts[current].FParentIndex;
+        if (parent >= current)
+            return false;
+
+        current = parent;
+    }
+    return false;
+}
+
+void MarkDroppedSubtree(const std::vector<RocketPartRecipe>& parts, u32 root, std::vector<bool>& dropped)
+{
+    forrange(i, 0, parts.size())
+    {
+        if (PartReaches(parts, static_cast<i32>(i), static_cast<i32>(root)))
+            dropped[i] = true;
+    }
+}
+} // namespace
+
 void RocketManagerModuleTemplate::VirtualPostLoad()
 {
     FRocketCameraMoverTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FRocketCameraMoverTemplateName);
@@ -83,11 +112,50 @@ void RocketManagerModuleTemplate::VirtualPostLoad()
             if (bTankIndexInRange)
             {
                 AssertReleaseMsg(parts[part.FFuelTankIndex].FRole == ERocketPartRole::FUEL_TANK, std::format("Rocket part {} does not drain a fuel tank", i).c_str());
+                AssertReleaseMsg(PartReaches(parts, static_cast<i32>(i), part.FFuelTankIndex), std::format("Rocket part {} fuel tank is not an ancestor", i).c_str());
             }
         }
         else if (part.FRole == ERocketPartRole::FUEL_TANK)
         {
             AssertReleaseMsg(part.FEntityTemplate->HasModule<FuelTankModule>(), std::format("Rocket part {} is a fuel tank without a FuelTankModule", i).c_str());
+        }
+
+        if (part.FbDecoupler)
+        {
+            AssertReleaseMsg(i > 0, "Rocket part 0 cannot be a decoupler");
+            const Physics::JointConfig& joint = (part.FJointType == ERocketPartJoint::WELD) ? part.FWeldConfig.FCommon : part.FBallConfig.FCommon;
+            AssertReleaseMsg(joint.FAnchorALocal != joint.FAnchorBLocal, std::format("Rocket part {} decoupler anchors are coincident", i).c_str());
+        }
+    }
+
+    std::vector<bool> dropped(parts.size(), false);
+    const std::vector<StagingGroup>& groups = FRecipe.FStagingGroups;
+    forrange(groupIndex, 0, groups.size())
+    {
+        const StagingGroup& group = groups[groupIndex];
+        forrange(engineSlot, 0, group.FEnginesToActivate.size())
+        {
+            const u32 engineIndex = group.FEnginesToActivate[engineSlot];
+            const bool bInRange = engineIndex < parts.size();
+            AssertReleaseMsg(bInRange, std::format("Rocket staging group {} engine index is out of range", groupIndex).c_str());
+            if (!bInRange)
+                continue;
+
+            AssertReleaseMsg(parts[engineIndex].FRole == ERocketPartRole::ENGINE, std::format("Rocket staging group {} part {} is not an engine", groupIndex, engineIndex).c_str());
+            AssertReleaseMsg(!dropped[engineIndex], std::format("Rocket staging group {} activates engine {} which has already left", groupIndex, engineIndex).c_str());
+        }
+
+        forrange(decoupleSlot, 0, group.FPartsToDecouple.size())
+        {
+            const u32 decoupleIndex = group.FPartsToDecouple[decoupleSlot];
+            const bool bInRange = decoupleIndex < parts.size();
+            AssertReleaseMsg(bInRange, std::format("Rocket staging group {} decoupler index is out of range", groupIndex).c_str());
+            if (!bInRange)
+                continue;
+
+            AssertReleaseMsg(parts[decoupleIndex].FbDecoupler, std::format("Rocket staging group {} part {} is not a decoupler", groupIndex, decoupleIndex).c_str());
+            AssertReleaseMsg(!dropped[decoupleIndex], std::format("Rocket staging group {} decouples part {} which has already left", groupIndex, decoupleIndex).c_str());
+            MarkDroppedSubtree(parts, decoupleIndex, dropped);
         }
     }
 }

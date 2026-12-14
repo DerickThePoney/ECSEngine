@@ -56,14 +56,34 @@ struct RocketPartRecipe
     void DrawInEditor();
 };
 
+struct StagingGroup
+{
+    std::vector<u32> FEnginesToActivate;
+    std::vector<u32> FPartsToDecouple;
+
+    SERIALIZE()
+    {
+        PROPERTYFIELD(EnginesToActivate, std::vector<u32>());
+        PROPERTYFIELD(PartsToDecouple, std::vector<u32>());
+    }
+
+    void DrawInEditor(const std::vector<RocketPartRecipe>& parts);
+};
+
 struct RocketRecipe
 {
     std::vector<RocketPartRecipe> FRocketPartRecipes;
+
+    std::vector<StagingGroup> FStagingGroups;
 
     void DrawInEditor();
 
     void FetchEntityTemplates();
 
-    SERIALIZE() { PROPERTYFIELD(RocketPartRecipes, std::vector<RocketPartRecipe>()); }
+    SERIALIZE()
+    {
+        PROPERTYFIELD(RocketPartRecipes, std::vector<RocketPartRecipe>());
+        PROPERTYFIELD(StagingGroups, std::vector<StagingGroup>());
+    }
 };
 } // namespace ECSEngine

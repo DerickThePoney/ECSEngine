@@ -66,18 +66,45 @@ void RocketPartRecipe::DrawInEditor()
     }
 }
 
+namespace
+{
+const std::vector<RocketPartRecipe>* gStagingGroupParts = nullptr;
+
+void DrawStagingGroup(std::string& parName, StagingGroup& parValue)
+{
+    if (ImGui::CollapsingHeader(parName.c_str()))
+    {
+        ImGui::PushID(ImGui::GetID(&parValue));
+        parValue.DrawInEditor(*gStagingGroupParts);
+        ImGui::PopID();
+    }
+}
+} // namespace
+
 void RocketRecipe::DrawInEditor()
 {
-    auto drawPartRecipe = [](std::string& parName, RocketPartRecipe& parValue)
+    ImGui::Indent();
+    if (ImGui::CollapsingHeader("Rocket parts"))
     {
-        if (ImGui::CollapsingHeader(parName.c_str()))
+        auto drawPartRecipe = [](std::string& parName, RocketPartRecipe& parValue)
         {
-            ImGui::PushID(ImGui::GetID(&parValue));
-            parValue.DrawInEditor();
-            ImGui::PopID();
-        }
-    };
-    EDITOR_PROPERTY_COMPLEXVECTOR(RocketPartRecipe, "##RocketRecipe", FRocketPartRecipes, false, drawPartRecipe, false);
+            if (ImGui::CollapsingHeader(parName.c_str()))
+            {
+                ImGui::PushID(ImGui::GetID(&parValue));
+                parValue.DrawInEditor();
+                ImGui::PopID();
+            }
+        };
+        EDITOR_PROPERTY_COMPLEXVECTOR(RocketPartRecipe, "##RocketRecipe", FRocketPartRecipes, false, drawPartRecipe, false);
+    }
+
+    if (ImGui::CollapsingHeader("Staging groups"))
+    {
+        gStagingGroupParts = &FRocketPartRecipes;
+        EDITOR_PROPERTY_COMPLEXVECTOR(StagingGroup, "##StagingGroups", FStagingGroups, false, DrawStagingGroup, false);
+        gStagingGroupParts = nullptr;
+    }
+    ImGui::Unindent();
 }
 
 void RocketRecipe::FetchEntityTemplates()
@@ -85,6 +112,103 @@ void RocketRecipe::FetchEntityTemplates()
     foreachitem(part, FRocketPartRecipes)
     {
         part.FetchEntityTemplate();
+    }
+}
+
+void StagingGroup::DrawInEditor(const std::vector<RocketPartRecipe>& parts)
+{
+    if (ImGui::CollapsingHeader("Engines to activate"))
+    {
+        ImGui::PushID("Engines");
+        std::vector<i32> ToErase;
+        forrange(i, 0, FEnginesToActivate.size())
+        {
+            ImGui::PushID(i);
+            const std::string Engine = (FEnginesToActivate[i] == -1u) ? "NONE" : std::format("{}", FEnginesToActivate[i]);
+            if (ImGui::BeginCombo("Engine part index", Engine.c_str()))
+            {
+                forrange(j, 0, parts.size())
+                {
+                    if (parts[j].FRole == ERocketPartRole::ENGINE)
+                    {
+                        const std::string EngineToTest = std::format("{}", j);
+                        bool is_selected = j == FEnginesToActivate[i];
+                        if (ImGui::Selectable(EngineToTest.c_str(), is_selected))
+                        {
+                            FEnginesToActivate[i] = j;
+                        }
+                        if (is_selected)
+                            ImGui::SetItemDefaultFocus();
+                    }
+                }
+
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Del"))
+            {
+                ToErase.push_back(i);
+            }
+            ImGui::PopID();
+        }
+
+        reverseforeachitemconst(idx, ToErase)
+        {
+            FEnginesToActivate.erase(FEnginesToActivate.begin() + idx);
+        }
+
+        if (ImGui::Button("Add Engine"))
+        {
+            FEnginesToActivate.push_back(-1);
+        }
+        ImGui::PopID();
+    }
+
+    if (ImGui::CollapsingHeader("Decoupler to activate"))
+    {
+        ImGui::PushID("Decouplers");
+        std::vector<i32> ToErase;
+        forrange(i, 0, FPartsToDecouple.size())
+        {
+            ImGui::PushID(i);
+            const std::string Engine = (FPartsToDecouple[i] == -1u) ? "NONE" : std::format("{}", FPartsToDecouple[i]);
+            if (ImGui::BeginCombo("Decoupler part index", Engine.c_str()))
+            {
+                forrange(j, 0, parts.size())
+                {
+                    if (parts[j].FbDecoupler)
+                    {
+                        const std::string Decoupler = std::format("{}", j);
+                        bool is_selected = j == FPartsToDecouple[i];
+                        if (ImGui::Selectable(Decoupler.c_str(), is_selected))
+                        {
+                            FPartsToDecouple[i] = j;
+                        }
+                        if (is_selected)
+                            ImGui::SetItemDefaultFocus();
+                    }
+                }
+
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Del"))
+            {
+                ToErase.push_back(i);
+            }
+            ImGui::PopID();
+        }
+
+        reverseforeachitemconst(idx, ToErase)
+        {
+            FPartsToDecouple.erase(FPartsToDecouple.begin() + idx);
+        }
+
+        if (ImGui::Button("Add Decoupler"))
+        {
+            FPartsToDecouple.push_back(-1);
+        }
+        ImGui::PopID();
     }
 }
 
