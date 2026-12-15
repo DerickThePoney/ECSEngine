@@ -24,17 +24,9 @@ public:
 
     Module* CreateInstance(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters) const override;
 
-    SERIALIZE()
-    {
-        PROPERTYFIELD(Recipe, RocketRecipe{ });
-        PROPERTYFIELD(DebrisMaxLifetime, 10.f * 60.f);
-        PROPERTYFIELD(DebrisCullRadius, 4000.f);
-    }
+    SERIALIZE() { PROPERTYFIELD(Recipe, RocketRecipe{ }); }
 
     const RocketRecipe& Recipe() const { return FRecipe; }
-
-    float DebrisMaxLifetime() const { return FDebrisMaxLifetime; }
-    float DebrisCullRadius() const { return FDebrisCullRadius; }
 
 protected:
     void VirtualDrawEditor() override;
@@ -42,9 +34,6 @@ protected:
 
 private:
     RocketRecipe FRecipe;
-
-    float FDebrisMaxLifetime = 10.f * 60.f;
-    float FDebrisCullRadius = 4000.f;
 };
 
 class RocketManagerModule : public Module
@@ -69,29 +58,17 @@ public:
     double CoastSpecificEnergy() const { return FCoastSpecificEnergy; }
     void SetCoastSpecificEnergy(double Value) { FCoastSpecificEnergy = Value; }
 
-    float DebrisMaxLifetime() const;
-    float DebrisCullRadius() const;
-
     u32 ActivePartsSize() const { return FActive.FParts.size(); }
     const EntityId& ActivePartId(u32 Index) const;
 
     void ActiveEngines(std::vector<EntityId>& OutResult) const;
     void ActiveEngineJointHandles(std::vector<Physics::PhysicsJointHandle>& OutResult) const;
     const EntityId RootId() const;
-    const EntityId RootIdForDebrisIndex(u32 Index) const;
 
     template<typename RigidbodyAccessor, typename EngineAccessor>
     bool Stage(const RigidbodyAccessor& Rigidbodies, EngineAccessor& Engines);
 
     i32 CurrentStagingGroupIndex() const { return FCurrentStagingGroupIndex; }
-
-    void IncrementDebrisLifetime(const float DT);
-    float LifetimeForDebrisIndex(u32 Index) const;
-    void KillDebris(u32 Index);
-    void KillAllDebris();
-    u32 DebrisCount() const { return FDebris.size(); }
-    u32 DebrisPartSize(u32 Index) const;
-    const EntityId& DebrisPartId(u32 DebrisIndex, u32 PartIndex) const;
 
     bool EngineFiring() const { return FbEngineFiring; }
     void SetEngineFiring(bool bValue) { FbEngineFiring = bValue; }
@@ -109,9 +86,6 @@ public:
     bool ComputeActiveCenterOfMass(const RigidbodyAccessor& Rigidbodies, vec3& OutPosition, vec3* OutVelocity = nullptr, float* OutMass = nullptr) const;
 
     template<typename RigidbodyAccessor>
-    bool ComputeCenterOfMassInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, vec3& OutPosition, vec3* OutVelocity = nullptr, float* OutMass = nullptr) const;
-
-    template<typename RigidbodyAccessor>
     bool ComputeActiveTotalMass(const RigidbodyAccessor& Rigidbodies, float& OutMass) const;
 
     // World inertia of the active group about StackCom. The center of mass is the caller's.
@@ -125,19 +99,10 @@ public:
     bool ComputeActiveThrust(const EngineAccessor& Engines, float& OutThrust) const;
 
     template<typename RigidbodyAccessor>
-    bool ComputeTotalMassInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, float& OutMass) const;
-
-    template<typename RigidbodyAccessor>
     bool ApplyForceToAllActiveBodies(const RigidbodyAccessor& Rigidbodies, const vec3& Force, const bool bTreatAsAcceleration) const;
 
     template<typename RigidbodyAccessor>
-    bool ApplyForceToAllBodiesInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, const vec3& Force, const bool bTreatAsAcceleration) const;
-
-    template<typename RigidbodyAccessor>
     bool ApplyImpulseToAllActiveBodies(const RigidbodyAccessor& Rigidbodies, const vec3& Impulse, const bool bTreatAsVelocityChange) const;
-
-    template<typename RigidbodyAccessor>
-    bool ApplyImpulseToAllBodiesInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, const vec3& Impulse, const bool bTreatAsVelocityChange) const;
 
 private:
     template<typename RigidbodyAccessor>
@@ -157,13 +122,6 @@ protected:
 
 private:
     RocketPartGroup FActive;
-
-    struct Debris
-    {
-        RocketPartGroup FDebrisParts;
-        float FLifetime = 0.f;
-    };
-    std::vector<Debris> FDebris;
 
     i32 FCurrentStagingGroupIndex = 0;
 

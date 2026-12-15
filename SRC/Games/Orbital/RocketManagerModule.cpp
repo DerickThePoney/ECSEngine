@@ -17,6 +17,7 @@
 #include "FuelTankModule.h"
 #include "NozzleEngineModule.h"
 #include "Physics/PhysicsAPI.h"
+#include "RocketDetachedPartsManager.h"
 
 CEREAL_REGISTER_TYPE(ECSEngine::RocketManagerModuleTemplate);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(ECSEngine::ModuleTemplate, ECSEngine::RocketManagerModuleTemplate);
@@ -36,9 +37,6 @@ void RocketManagerModuleTemplate::VirtualDrawEditor()
     {
         FRecipe.DrawInEditor();
     }
-
-    EDITOR_PROPERTY_SIMPLE("Debris max lifetime", FDebrisMaxLifetime);
-    EDITOR_PROPERTY_SIMPLE("Debris cull radius", FDebrisCullRadius);
 }
 
 namespace
@@ -205,10 +203,19 @@ void RocketManagerModule::VirtualInit(const EntityId& parUnitId, const ModulePar
     vec3 Position = parParameters.Get_IFP<ModuleParameters::Position>(vec3{ });
     vec3 EulerAngles = parParameters.Get_IFP<ModuleParameters::EulerAnglesXYZ>(vec3{ });
 
-    const RocketManagerModuleTemplate* moduleTemplate = Template<RocketManagerModuleTemplate>();
+    RocketDetachedPartHandle DetachedPartHandle = parParameters.Get_IFP<ModuleParameters::DetachedPartHandle>(-1);
 
-    // Create the rocket
-    RocketRuntime::BuildRocketRuntime(FActive, moduleTemplate->Recipe(), Position, EulerAngles);
+    if (DetachedPartHandle == -1)
+    {
+        const RocketManagerModuleTemplate* moduleTemplate = Template<RocketManagerModuleTemplate>();
+
+        // Create the rocket
+        RocketRuntime::BuildRocketRuntime(FActive, moduleTemplate->Recipe(), Position, EulerAngles);
+    }
+    else
+    {
+        FActive = RocketDetachedPartsManager::Instance().RetrieveDetachedParts(DetachedPartHandle);
+    }
 }
 
 void RocketManagerModule::SetCurrentGravityTarget(const EntityId& Value)
@@ -218,18 +225,6 @@ void RocketManagerModule::SetCurrentGravityTarget(const EntityId& Value)
 
     FCurrentGravityTarget = Value;
     FbCoastEnergyHeld = false;
-}
-
-float RocketManagerModule::DebrisMaxLifetime() const
-{
-    const RocketManagerModuleTemplate* const Temp = Template<RocketManagerModuleTemplate>();
-    return Temp->DebrisMaxLifetime();
-}
-
-float RocketManagerModule::DebrisCullRadius() const
-{
-    const RocketManagerModuleTemplate* const Temp = Template<RocketManagerModuleTemplate>();
-    return Temp->DebrisCullRadius();
 }
 
 const EntityId& RocketManagerModule::ActivePartId(u32 Index) const
@@ -270,63 +265,6 @@ const EntityId RocketManagerModule::RootId() const
     return FActive.FParts[0].FId;
 }
 
-const EntityId RocketManagerModule::RootIdForDebrisIndex(u32 Index) const
-{
-    AssertRelease(FDebris.size() > Index);
-    AssertRelease(FDebris[Index].FDebrisParts.FParts.size() > 0);
-    return FDebris[Index].FDebrisParts.FParts[0].FId;
-}
-
-void RocketManagerModule::IncrementDebrisLifetime(const float DT)
-{
-    foreachitem(debris, FDebris)
-    {
-        debris.FLifetime += DT;
-    }
-}
-
-float RocketManagerModule::LifetimeForDebrisIndex(u32 Index) const
-{
-    AssertRelease(FDebris.size() > Index);
-    return FDebris[Index].FLifetime;
-}
-
-void RocketManagerModule::KillDebris(u32 Index)
-{
-    AssertRelease(FDebris.size() > Index);
-
-    foreachitem(debrisPart, FDebris[Index].FDebrisParts.FParts)
-    {
-        EntityFactory::MarkEntityAsDead(debrisPart.FId);
-    }
-    FDebris.erase(FDebris.begin() + Index);
-}
-
-void RocketManagerModule::KillAllDebris()
-{
-    foreachitem(debris, FDebris)
-    {
-        foreachitem(debrisPart, debris.FDebrisParts.FParts)
-        {
-            EntityFactory::MarkEntityAsDead(debrisPart.FId);
-        }
-    }
-    FDebris.clear();
-}
-
-u32 RocketManagerModule::DebrisPartSize(u32 Index) const
-{
-    AssertRelease(Index < FDebris.size());
-    return FDebris[Index].FDebrisParts.FParts.size();
-}
-
-const EntityId& RocketManagerModule::DebrisPartId(u32 DebrisIndex, u32 PartIndex) const
-{
-    AssertRelease(DebrisIndex < FDebris.size());
-    AssertRelease(PartIndex < FDebris[DebrisIndex].FDebrisParts.FParts.size());
-    return FDebris[DebrisIndex].FDebrisParts.FParts[PartIndex].FId;
-}
-
 template<typename RigidbodyAccessor, typename EngineAccessor>
 bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAccessor& Engines)
 {
@@ -357,7 +295,7 @@ bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAcce
         AssertRelease(RootBody != nullptr);
         quat Orientation;
         if (!Physics::GetBodyOrientation(RootBody->BodyHandle(), Orientation))
-            return false;
+            continue;
 
         vec3 SeparationDirection;
         const RocketPartRecipe& partRecipe = moduleTemplate->Recipe().FRocketPartRecipes[decoupler];
@@ -375,24 +313,24 @@ bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAcce
 
         SeparationDirection = ((mat4)Orientation * vec4::MakeHomogeneousDirectionVec4(Normalize(SeparationDirection))).xyz();
 
-        Debris& newDebrisGroup = FDebris.emplace_back();
+        RocketPartGroup newDebrisGroup;
         std::vector<RocketPart> remaining;
         remaining.reserve(FActive.FParts.size());
         forrange(i, 0, FActive.FParts.size())
         {
             RocketPart& part = FActive.FParts[i];
             if (LivePartReaches(FActive, part.FRecipeIndex, static_cast<i32>(decoupler)))
-                newDebrisGroup.FDebrisParts.FParts.push_back(part);
+                newDebrisGroup.FParts.push_back(part);
             else
                 remaining.push_back(part);
         }
         FActive.FParts.swap(remaining);
 
-        const i32 debrisRoot = FindPartSlot(newDebrisGroup.FDebrisParts, static_cast<i32>(decoupler));
+        const i32 debrisRoot = FindPartSlot(newDebrisGroup, static_cast<i32>(decoupler));
         AssertRelease(debrisRoot >= 0);
-        RocketPart& RootDebrisPart = newDebrisGroup.FDebrisParts.FParts[debrisRoot];
+        RocketPart& RootDebrisPart = newDebrisGroup.FParts[debrisRoot];
         RootDebrisPart.FParent = -1;
-        foreachitem(part, newDebrisGroup.FDebrisParts.FParts) part.RefreshCb();
+        foreachitem(part, newDebrisGroup.FParts) part.RefreshCb();
         foreachitem(part, FActive.FParts) part.RefreshCb();
 
         // Destroy the joint
@@ -402,7 +340,14 @@ bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAcce
         const vec3 SeparationVelocity = RootDebrisPart.FSeparationSpeed * SeparationDirection;
         ActivePartsSeparationVelocity += SeparationVelocity;
 
-        ApplyImpulseToAllBodiesInGroup(Rigidbodies, newDebrisGroup.FDebrisParts, Invert(SeparationVelocity), true);
+        ApplyImpulseToAllBodiesInGroup(Rigidbodies, newDebrisGroup, Invert(SeparationVelocity), true);
+
+        // Create the new rocket entity and hand off the new group
+        RocketDetachedPartHandle Handle = RocketDetachedPartsManager::Instance().PushDetachedParts(std::move(newDebrisGroup));
+        ModuleParameters::ParameterContainer parameters;
+        parameters.Set<ModuleParameters::DetachedPartHandle>(Handle);
+
+        EntityFactory::RequestCreateEntity(Template<RocketManagerModuleTemplate>()->GetTemplate(), parameters);
     }
 
     ApplyImpulseToAllActiveBodies(Rigidbodies, ActivePartsSeparationVelocity, true);
@@ -488,20 +433,6 @@ bool RocketManagerModule::ComputeActiveCenterOfMass(const RigidbodyAccessor& Rig
 
 template bool RocketManagerModule::ComputeActiveCenterOfMass<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, vec3&, vec3*, float*) const;
 template bool RocketManagerModule::ComputeActiveCenterOfMass<ManualLockModuleAccessor<RigidbodyModule>>(const ManualLockModuleAccessor<RigidbodyModule>&,
-      vec3&,
-      vec3*,
-      float*) const;
-
-template<typename RigidbodyAccessor>
-bool RocketManagerModule::ComputeCenterOfMassInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, vec3& OutPosition, vec3* OutVelocity, float* OutMass) const
-{
-    AssertRelease(DebrisIndex < FDebris.size());
-    return ComputeCenterOfMassInGroup(Rigidbodies, FDebris[DebrisIndex].FDebrisParts, OutPosition, OutVelocity, OutMass);
-}
-
-template bool RocketManagerModule::ComputeCenterOfMassInDebrisIndex<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, u32, vec3&, vec3*, float*) const;
-template bool RocketManagerModule::ComputeCenterOfMassInDebrisIndex<ManualLockModuleAccessor<RigidbodyModule>>(const ManualLockModuleAccessor<RigidbodyModule>&,
-      u32,
       vec3&,
       vec3*,
       float*) const;
@@ -670,18 +601,6 @@ template bool RocketManagerModule::ComputeActiveDirectionalInertia<ManualLockMod
       float&) const;
 
 template<typename RigidbodyAccessor>
-bool RocketManagerModule::ComputeTotalMassInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, float& OutMass) const
-{
-    AssertRelease(DebrisIndex < FDebris.size());
-    return ComputeTotalMassInGroup(Rigidbodies, FDebris[DebrisIndex].FDebrisParts, OutMass);
-}
-
-template bool RocketManagerModule::ComputeTotalMassInDebrisIndex<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, u32, float& OutMass) const;
-template bool RocketManagerModule::ComputeTotalMassInDebrisIndex<ManualLockModuleAccessor<RigidbodyModule>>(const ManualLockModuleAccessor<RigidbodyModule>&,
-      u32,
-      float& OutMass) const;
-
-template<typename RigidbodyAccessor>
 bool RocketManagerModule::ComputeTotalMassInGroup(const RigidbodyAccessor& Rigidbodies, const RocketPartGroup& Group, float& OutMass) const
 {
     OutMass = 0.f;
@@ -718,15 +637,6 @@ bool RocketManagerModule::ApplyForceToAllActiveBodies(const RigidbodyAccessor& R
 template bool RocketManagerModule::ApplyForceToAllActiveBodies<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, const vec3&, const bool) const;
 
 template<typename RigidbodyAccessor>
-bool RocketManagerModule::ApplyForceToAllBodiesInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, const vec3& Force, const bool bTreatAsAcceleration) const
-{
-    AssertRelease(DebrisIndex < FDebris.size());
-    return ApplyForceToAllBodiesInGroup(Rigidbodies, FDebris[DebrisIndex].FDebrisParts, Force, bTreatAsAcceleration);
-}
-
-template bool RocketManagerModule::ApplyForceToAllBodiesInDebrisIndex<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, u32, const vec3&, const bool) const;
-
-template<typename RigidbodyAccessor>
 bool RocketManagerModule::ApplyForceToAllBodiesInGroup(const RigidbodyAccessor& Rigidbodies, const RocketPartGroup& Group, const vec3& Force, const bool bTreatAsAcceleration) const
 {
     for (const RocketPart& part : Group.FParts)
@@ -759,18 +669,6 @@ bool RocketManagerModule::ApplyImpulseToAllActiveBodies(const RigidbodyAccessor&
 }
 
 template bool RocketManagerModule::ApplyImpulseToAllActiveBodies<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&, const vec3&, const bool) const;
-
-template<typename RigidbodyAccessor>
-bool RocketManagerModule::ApplyImpulseToAllBodiesInDebrisIndex(const RigidbodyAccessor& Rigidbodies, u32 DebrisIndex, const vec3& Impulse, const bool bTreatAsVelocityChange) const
-{
-    AssertRelease(DebrisIndex < FDebris.size());
-    return ApplyImpulseToAllBodiesInGroup(Rigidbodies, FDebris[DebrisIndex].FDebrisParts, Impulse, bTreatAsVelocityChange);
-}
-
-template bool RocketManagerModule::ApplyImpulseToAllBodiesInDebrisIndex<ModuleAccessor<RigidbodyModule>>(const ModuleAccessor<RigidbodyModule>&,
-      u32,
-      const vec3&,
-      const bool) const;
 
 template<typename RigidbodyAccessor>
 bool RocketManagerModule::ApplyImpulseToAllBodiesInGroup(const RigidbodyAccessor& Rigidbodies,
