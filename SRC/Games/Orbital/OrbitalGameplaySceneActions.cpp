@@ -19,6 +19,8 @@
 
 CEREAL_REGISTER_TYPE(ECSEngine::CreateSolarSystemSceneAction);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(ECSEngine::SceneActionWithBaseSceneItem, ECSEngine::CreateSolarSystemSceneAction)
+CEREAL_REGISTER_TYPE(ECSEngine::CreatePlayerControlledRocketSceneAction);
+CEREAL_REGISTER_POLYMORPHIC_RELATION(ECSEngine::SceneActionWithBaseSceneItem, ECSEngine::CreatePlayerControlledRocketSceneAction)
 namespace ECSEngine
 {
 
@@ -122,6 +124,111 @@ void CreateSolarSystemSceneAction::VirtualStart()
 }
 
 void CreateSolarSystemSceneAction::DrawTemplate(const EntityTemplate* Template,
+      const vec3 Offset,
+      const BaseSceneItem* Item,
+      Rendering::DrawCommandBuffer& parCommandBuffer,
+      Rendering::MaterialInstanceHandle& parMaterial) const
+{
+    const ApparenceModuleTemplate* apparenceModuleTemplate = (ApparenceModuleTemplate*)Template->GetModuleTemplate<ApparenceModule>();
+    AssertRelease(apparenceModuleTemplate != nullptr);
+    const Rendering::GFXRepresentationDescriptor* descriptor = Rendering::GFXRepresentationDescriptorManager::Instance().Descriptor(
+          apparenceModuleTemplate->GFXRepresentationDescriptorName());
+    AssertRelease(descriptor != nullptr);
+
+    const Rendering::MeshHandle meshHandle = Rendering::MeshManager::Instance().CreateMesh(descriptor->MeshFile());
+    if (meshHandle.IsValid())
+    {
+        const vec3 eulerAngles = Item->GetEulerAngles();
+        const mat4 mtx = Translation(Item->GetPosition() + Offset) * EulerAnglesXYZ(eulerAngles.x, eulerAngles.y, eulerAngles.z);
+
+        if (descriptor->IsMultiPassMaterial())
+        {
+            const Rendering::MultiPassMaterialInstanceHandle instanceHandle = Rendering::MaterialManager::CreateMultiPassMaterialInstanceIFN(descriptor->MaterialName());
+            parCommandBuffer.DrawMesh(meshHandle, instanceHandle, mtx);
+        }
+        else
+        {
+            const Rendering::MaterialInstanceHandle instanceHandle = Rendering::MaterialManager::CreateMaterialInstanceIFN(descriptor->MaterialName());
+            parCommandBuffer.DrawMesh(meshHandle, (instanceHandle.IsValid()) ? instanceHandle : parMaterial, mtx);
+        }
+    }
+}
+
+IMPLEMENT_SCENE_ACTION(CreatePlayerControlledRocketSceneAction);
+
+CreatePlayerControlledRocketSceneAction::CreatePlayerControlledRocketSceneAction(const std::string& parName)
+    : parent_type(parName)
+{
+}
+
+void CreatePlayerControlledRocketSceneAction::VirtualInitialise(const SceneScenario* parScene)
+{
+    parent_type::VirtualInitialise(parScene);
+    FRocketTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FRocketTemplateName);
+    FPlayerTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FPlayerTemplateName);
+}
+
+void CreatePlayerControlledRocketSceneAction::VirtualDrawEditor()
+{
+    parent_type::VirtualDrawEditor();
+
+    if (ShouldShowEditor())
+    {
+        {
+            const auto OldTemplate = FRocketTemplateName;
+            EDITOR_PROPERTY_ENTITY_TEMPLATE("Rocket template", FRocketTemplate, FRocketTemplateName);
+            if (FRocketTemplateName != OldTemplate)
+            {
+                FRocketTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FRocketTemplateName);
+            }
+        }
+        {
+            const auto OldTemplate = FPlayerTemplateName;
+            EDITOR_PROPERTY_ENTITY_TEMPLATE("Player template", FPlayerTemplate, FPlayerTemplateName);
+            if (FPlayerTemplateName != OldTemplate)
+            {
+                FPlayerTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FPlayerTemplateName);
+            }
+        }
+    }
+}
+
+bool CreatePlayerControlledRocketSceneAction::VirtualDrawInSceneEditor(Rendering::DrawCommandBuffer& parCommandBuffer, Rendering::MaterialInstanceHandle& parMaterial)
+{
+    parent_type::VirtualDrawInSceneEditor(parCommandBuffer, parMaterial);
+
+    if (FRocketTemplate == nullptr || !FRocketTemplate->HasModule<ApparenceModule>())
+        return false;
+
+    const BaseSceneItem* item = GetSceneItem();
+    if (item == nullptr)
+        return false;
+
+    DrawTemplate(FRocketTemplate, vec3{ }, item, parCommandBuffer, parMaterial);
+    return true;
+}
+
+void CreatePlayerControlledRocketSceneAction::VirtualStart()
+{
+    parent_type::VirtualStart();
+
+    AssertRelease(FSceneItem != nullptr);
+    AssertRelease(FRocketTemplate != nullptr);
+    AssertRelease(FPlayerTemplate != nullptr);
+
+    ModuleParameters::ParameterContainer container;
+    container.Set<ModuleParameters::Position>(FSceneItem->GetPosition());
+    container.Set<ModuleParameters::EulerAnglesXYZ>(FSceneItem->GetEulerAngles());
+
+    const EntityId rocketId = EntityFactory::RequestCreateEntity(FRocketTemplate, container);
+
+    container.Set<ModuleParameters::TargetId>(rocketId);
+    EntityFactory::RequestCreateEntity(FPlayerTemplate, container);
+
+    Finish();
+}
+
+void CreatePlayerControlledRocketSceneAction::DrawTemplate(const EntityTemplate* Template,
       const vec3 Offset,
       const BaseSceneItem* Item,
       Rendering::DrawCommandBuffer& parCommandBuffer,
