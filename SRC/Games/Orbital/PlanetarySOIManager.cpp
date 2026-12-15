@@ -106,8 +106,6 @@ bool PlanetarySOIManager::Update()
             RocketGravity = FPlanetNodes[0].FPlanetId;
         }
 
-        bool bShouldContinueSearching = true;
-
         std::queue<EntityId> targetsToSearch;
         targetsToSearch.push(RocketGravity);
         while (!targetsToSearch.empty())
