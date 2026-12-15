@@ -53,39 +53,6 @@ private:
     float FDebrisCullRadius = 4000.f;
 };
 
-enum class ESASMode : u8
-{
-    STABILITY,
-    PROGRADE,
-    RETROGRADE,
-    RADIALOUT,
-    RADIALIN,
-    NORMAL,
-    ANTINORMAL,
-    MANEUVER_TARGET
-};
-
-struct ManeuverNode
-{
-    bool Active() const { return FbActive; }
-    void SetActive(const bool Value) { FbActive = Value; }
-
-    double TimeToNode() const { return FTimeToNode; }
-    void SetTimeToNode(const double Value) { FTimeToNode = Value; }
-
-    double TimeToBurn() const { return FTimeToBurn; }
-    void SetTimeToBurn(const double Value) { FTimeToBurn = Value; }
-
-    const vec3& BurnCommand() const { return FBurnCommand; }
-    void SetBurnCommand(const vec3& Value) { FBurnCommand = Value; }
-
-private:
-    double FTimeToNode = 0.0;
-    double FTimeToBurn = 0.0;
-    vec3 FBurnCommand = vec3(0.f);
-    bool FbActive = false;
-};
-
 class RocketManagerModule : public Module
 {
     DECLARE_MODULE(RocketManagerModule);
@@ -98,34 +65,6 @@ public:
 
     const vec3& LastTurnGravity() const { return FLastTurnGravity; }
     void SetLastTurnGravity(const vec3& Gravity) { FLastTurnGravity = Gravity; }
-
-    const bool EngineFiring() const { return FRocketThrottle > 0.f; }
-    float RocketThrottle() const { return FRocketThrottle; }
-    void SetRocketThrottle(const float Value);
-
-    const bool IsSteering() const { return FIsSteering; }
-    void SetIsSteering(const bool Value) { FIsSteering = Value; }
-
-    const vec3& TargetSteeringAngle() const { return FTargetSteeringAngle; }
-    void SetTargetSteeringAngle(const vec3& Value) { FTargetSteeringAngle = Value; }
-
-    bool SASActivated() const { return FSASActivated; }
-    bool WasSASActivated() const { return FWasSASActivated; }
-    void SetSASActivated(const bool Value);
-
-    bool HasSASTarget() const { return FHasSASTarget; }
-    const quat& SASTarget() const { return FSASTarget; }
-    void ClearSASTarget() { FHasSASTarget = false; }
-    void SetSASTarget(const quat& Target);
-
-    ESASMode SASMode() const { return FSASMode; }
-    void SetSASMode(const ESASMode mode)
-    {
-        if (FSASMode == mode)
-            return;
-        FSASMode = mode;
-        ClearSASTarget();
-    }
 
     const EntityId& CurrentGravityTarget() const { return FCurrentGravityTarget; }
     void SetCurrentGravityTarget(const EntityId& Value);
@@ -147,12 +86,6 @@ public:
     const EntityId RootId() const;
     const EntityId RootIdForDebrisIndex(u32 Index) const;
 
-    const ManeuverNode& GetManeuverNode() const { return FManeuverNode; }
-    ManeuverNode& GetManeuverNode() { return FManeuverNode; }
-
-    bool WantsStaging() const { return FbWantsStaging; }
-    void SetStaging(bool Value) { FbWantsStaging = Value; }
-
     template<typename RigidbodyAccessor, typename EngineAccessor>
     bool Stage(const RigidbodyAccessor& Rigidbodies, EngineAccessor& Engines);
 
@@ -165,6 +98,9 @@ public:
     u32 DebrisCount() const { return FDebris.size(); }
     u32 DebrisPartSize(u32 Index) const;
     const EntityId& DebrisPartId(u32 DebrisIndex, u32 PartIndex) const;
+
+    bool EngineFiring() const { return FbEngineFiring; }
+    void SetEngineFiring(bool bValue) { FbEngineFiring = bValue; }
 
     template<typename RigidbodyAccessor>
     void SetPositionAndVelocityForAllPartsUsingOffsets(const RigidbodyAccessor& Rigidbodies,
@@ -226,8 +162,6 @@ protected:
     void VirtualInit(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters) override;
 
 private:
-    ManeuverNode FManeuverNode;
-
     RocketPartGroup FActive;
 
     struct Debris
@@ -241,25 +175,12 @@ private:
 
     vec3 FLastTurnGravity = vec3(0.f, -1.f, 0.f);
 
-    vec3 FTargetSteeringAngle;
-
-    quat FSASTarget;
-    ESASMode FSASMode = ESASMode::STABILITY;
-
-    float FRocketThrottle = 0.f;
-
     EntityId FCurrentGravityTarget;
 
     double FCoastSpecificEnergy = 0;
 
     bool FbCoastEnergyHeld = false;
-
-    bool FSASActivated = false;
-    bool FWasSASActivated = false;
-    bool FHasSASTarget = false;
-
-    bool FIsSteering = false;
-    bool FbWantsStaging = false;
+    bool FbEngineFiring = false;
 };
 
 } // namespace ECSEngine

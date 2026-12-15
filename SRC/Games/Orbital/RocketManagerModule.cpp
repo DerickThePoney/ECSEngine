@@ -207,6 +207,24 @@ RocketManagerModule::~RocketManagerModule()
 {
 }
 
+void RocketManagerModule::VirtualInit(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters)
+{
+    parent_type::VirtualInit(parUnitId, parParameters);
+
+    vec3 Position = parParameters.Get_IFP<ModuleParameters::Position>(vec3{ });
+    vec3 EulerAngles = parParameters.Get_IFP<ModuleParameters::EulerAnglesXYZ>(vec3{ });
+
+    const RocketManagerModuleTemplate* moduleTemplate = Template<RocketManagerModuleTemplate>();
+
+    // Create the rocket
+    RocketRuntime::BuildRocketRuntime(FActive, moduleTemplate->Recipe(), Position, EulerAngles);
+
+    // Create camera mover template
+    ModuleParameters::ParameterContainer CamContainer = parParameters;
+    CamContainer.Set<ModuleParameters::TargetId>(parUnitId);
+    EntityFactory::RequestCreateEntity(moduleTemplate->GetRocketCameraMoverTemplate(), CamContainer);
+}
+
 void RocketManagerModule::SetCurrentGravityTarget(const EntityId& Value)
 {
     if (FCurrentGravityTarget == Value)
@@ -415,45 +433,6 @@ bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAcce
 
 template bool RocketManagerModule::Stage<ModuleAccessor<RigidbodyModule>, ModuleAccessor<NozzleEngineModule>>(const ModuleAccessor<RigidbodyModule>&,
       ModuleAccessor<NozzleEngineModule>&);
-
-void RocketManagerModule::SetRocketThrottle(const float Value)
-{
-    FRocketThrottle = Clamp01(Value);
-}
-
-void RocketManagerModule::SetSASActivated(const bool Value)
-{
-    FWasSASActivated = FSASActivated;
-    FSASActivated = Value;
-    if (FWasSASActivated && !FSASActivated)
-    {
-        ClearSASTarget();
-    }
-}
-
-void RocketManagerModule::SetSASTarget(const quat& Target)
-{
-    FSASTarget = Target;
-    FHasSASTarget = true;
-}
-
-void RocketManagerModule::VirtualInit(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters)
-{
-    parent_type::VirtualInit(parUnitId, parParameters);
-
-    vec3 Position = parParameters.Get_IFP<ModuleParameters::Position>(vec3{ });
-    vec3 EulerAngles = parParameters.Get_IFP<ModuleParameters::EulerAnglesXYZ>(vec3{ });
-
-    const RocketManagerModuleTemplate* moduleTemplate = Template<RocketManagerModuleTemplate>();
-
-    // Create the rocket
-    RocketRuntime::BuildRocketRuntime(FActive, moduleTemplate->Recipe(), Position, EulerAngles);
-
-    // Create camera mover template
-    ModuleParameters::ParameterContainer CamContainer = parParameters;
-    CamContainer.Set<ModuleParameters::TargetId>(parUnitId);
-    EntityFactory::RequestCreateEntity(moduleTemplate->GetRocketCameraMoverTemplate(), CamContainer);
-}
 
 /********************************************************************************************/
 /********************************************************************************************/
