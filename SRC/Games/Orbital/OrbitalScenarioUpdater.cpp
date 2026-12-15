@@ -83,7 +83,6 @@ void OrbitalScenarioUpdater::Initialise()
     FRocketDragSystem.Init();
     FRocketFlightSampleDataSystem.Init();
     FPlanetaryBodySampleDataSystem.Init();
-    FDebrisLifetimeSystem.Init();
     FPlanetGravitySystem.Init();
     FCoastEnergyCorrectionSystem.Init();
     FRocketManeuverNodeSystem.Init();
@@ -153,7 +152,6 @@ void OrbitalScenarioUpdater::Destroy()
     FRocketDragSystem.Destroy();
     FRocketFlightSampleDataSystem.Destroy();
     FPlanetaryBodySampleDataSystem.Destroy();
-    FDebrisLifetimeSystem.Destroy();
     FRocketThrustSystem.Destroy();
     FRocketSteeringSystem.Destroy();
     FRocketControllerSystem.Destroy();
@@ -205,10 +203,6 @@ void OrbitalScenarioUpdater::GameplayUpdate()
 
     FScenario->Update();
     FRocketManeuverNodeSystem.Update();
-
-    // Warp drops every debris group before the rails step. At 1x the cull runs after the pre-force sample.
-    if (bIsWarping)
-        FDebrisLifetimeSystem.Update();
 
     if (bIsWarping)
     {
@@ -265,7 +259,6 @@ void OrbitalScenarioUpdater::GameplayUpdate()
         FRocketFlightSampleDataSystem.CapturePreForce();
         PlanetarySOIManager::Instance().Update();
         FRocketFlightSampleDataSystem.CapturePreForceOrbit();
-        FDebrisLifetimeSystem.Update();
         FRocketSteeringSystem.Update();
         FRocketThrustSystem.Update();
         FRocketSASSystem.Update();

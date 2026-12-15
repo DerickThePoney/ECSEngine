@@ -34,20 +34,6 @@ void FillVessel(RocketGroupSample& out, RocketManagerModule& rocket, ModuleAcces
     FillGroupSample(out, position, velocity, mass, bValid);
 }
 
-void FillDebris(RocketFlightSampledDataModule& sample, RocketManagerModule& rocket, ModuleAccessor<RigidbodyModule>& rigidbodies)
-{
-    std::vector<RocketGroupSample>& debris = sample.Debris();
-    debris.resize(rocket.DebrisCount());
-    forrange(i, 0, rocket.DebrisCount())
-    {
-        vec3 position;
-        vec3 velocity;
-        float mass = 0.f;
-        const bool bValid = rocket.ComputeCenterOfMassInDebrisIndex(rigidbodies, i, position, &velocity, &mass);
-        FillGroupSample(debris[i], position, velocity, mass, bValid);
-    }
-}
-
 void FillRootOrientation(RocketFlightPhaseSample& phase, RocketManagerModule& rocket, ModuleAccessor<RigidbodyModule>& rigidbodies)
 {
     if (!phase.FVessel.FbValid || rocket.ActivePartsSize() == 0)
@@ -164,13 +150,11 @@ void RocketFlightSampleDataSystem::CapturePreForce()
     ModuleAccessor<RocketFlightSampledDataModule> samples(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodies(EEntityWorlds::STANDARD);
 
-    AssertRelease(rockets.size() <= 1);
     foreachitem(rocket, rockets)
     {
         RocketFlightSampledDataModule* sample = SampleModule(samples, rocket);
         RocketFlightPhaseSample& phase = sample->PreForce();
         FillVessel(phase.FVessel, rocket, rigidbodies);
-        FillDebris(*sample, rocket, rigidbodies);
         FillRootOrientation(phase, rocket, rigidbodies);
         FillEngines(phase, rocket);
         FillInertia(phase, rocket, rigidbodies);
@@ -200,7 +184,6 @@ void RocketFlightSampleDataSystem::CapturePreForceOrbit()
     ModuleAccessor<PlanetGravityModule> gravities(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetAtmosphereModule> atmospheres(EEntityWorlds::STANDARD);
 
-    AssertRelease(rockets.size() <= 1);
     foreachitem(rocket, rockets)
     {
         RocketFlightSampledDataModule* sample = SampleModule(samples, rocket);
@@ -219,12 +202,10 @@ void RocketFlightSampleDataSystem::CaptureKinematics()
     ModuleAccessor<RocketFlightSampledDataModule> samples(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodies(EEntityWorlds::STANDARD);
 
-    AssertRelease(rockets.size() <= 1);
     foreachitem(rocket, rockets)
     {
         RocketFlightSampledDataModule* sample = SampleModule(samples, rocket);
         FillVessel(sample->PreForce().FVessel, rocket, rigidbodies);
-        FillDebris(*sample, rocket, rigidbodies);
         sample->UsePreForce();
     }
 
@@ -243,7 +224,6 @@ void RocketFlightSampleDataSystem::CapturePostPhysics()
     ModuleAccessor<PlanetGravityModule> gravities(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetAtmosphereModule> atmospheres(EEntityWorlds::STANDARD);
 
-    AssertRelease(rockets.size() <= 1);
     foreachitem(rocket, rockets)
     {
         RocketFlightSampledDataModule* sample = SampleModule(samples, rocket);

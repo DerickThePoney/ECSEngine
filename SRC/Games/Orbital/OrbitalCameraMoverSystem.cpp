@@ -14,6 +14,7 @@
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
 #include "PlanetaryBodySampledDataModule.h"
+#include "PlayerControlledRocketModule.h"
 #include "RenderingCore/Carrier.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RenderingCore/GFXRepresentation.h"
@@ -120,6 +121,7 @@ OrbitalCameraMoverSystem::OrbitalCameraMoverSystem()
     RegisterDependency<OrientationModule>(EEntityWorlds::CAMERA);
 
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlayerControlledRocketModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<ApparenceModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetGravityModule>(EEntityWorlds::STANDARD);
@@ -166,7 +168,6 @@ void OrbitalCameraMoverSystem::UpdateRocketChase()
 
     ModuleAccessor<RocketManagerModule> rocketManagerAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<ApparenceModule> appearanceAccessor(EEntityWorlds::STANDARD);
-    AssertRelease(rocketManagerAccessor.size() <= 1);
 
     if (rocketManagerAccessor.size() == 0)
         return;
@@ -226,11 +227,17 @@ void OrbitalCameraMoverSystem::UpdateMapMode()
     ModuleAccessor<PlanetaryBodySampledDataModule> bodySampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RocketManagerModule> rocketAccessor(EEntityWorlds::STANDARD);
-    AssertRelease(rocketAccessor.size() <= 1);
+    ModuleAccessor<PlayerControlledRocketModule> playerAccessor(EEntityWorlds::STANDARD);
+    AssertRelease(playerAccessor.size() <= 1);
 
     EntityId gravityTarget;
-    if (rocketAccessor.size() > 0)
-        gravityTarget = (*rocketAccessor.begin()).CurrentGravityTarget();
+    if (playerAccessor.size() == 1)
+    {
+        const PlayerControlledRocketModule& controlledRocket = *playerAccessor.begin();
+        const RocketManagerModule* rocket = rocketAccessor[controlledRocket.ControlledRocket()];
+        AssertRelease(rocket != nullptr);
+        gravityTarget = rocket->CurrentGravityTarget();
+    }
 
     foreachitem(mapModule, mapAccessor)
     {

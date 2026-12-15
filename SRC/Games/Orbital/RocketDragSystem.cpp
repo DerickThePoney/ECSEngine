@@ -78,8 +78,7 @@ bool ComputeDragForActiveBodies(ModuleAccessor<RigidbodyModule>& rigidbodyAccess
 
     std::vector<RocketDrag::Part> parts;
     parts.reserve(rocketManager.ActivePartsSize());
-    forrange(i, 0, rocketManager.ActivePartsSize())
-        AppendPart(rigidbodyAccessor, rocketPartAeroAccessor, rocketManager.ActivePartId(i), parts);
+    forrange(i, 0, rocketManager.ActivePartsSize()) AppendPart(rigidbodyAccessor, rocketPartAeroAccessor, rocketManager.ActivePartId(i), parts);
 
     const RocketDrag::ForceAndMoment drag = RocketDrag::Sum(parts.data(), (int)parts.size(), q, vHat, phase.FVessel.FPosition);
     rocketManager.ApplyForceToAllActiveBodies(rigidbodyAccessor, drag.FForce / phase.FVessel.FMass, true);
@@ -87,51 +86,6 @@ bool ComputeDragForActiveBodies(ModuleAccessor<RigidbodyModule>& rigidbodyAccess
     const RigidbodyModule* rootBody = rigidbodyAccessor[rocketManager.RootId()];
     AssertRelease(rootBody != nullptr);
     Physics::AddTorqueToBody(rootBody->BodyHandle(), drag.FTorque);
-
-    return true;
-}
-
-bool ComputeDragForDebris(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
-      ModuleAccessor<RocketPartAeroModule>& rocketPartAeroAccessor,
-      const RocketManagerModule& rocketManager,
-      const PlanetAtmosphereModule* atmosphereModule,
-      const RocketFlightPhaseSample& phase,
-      const std::vector<RocketGroupSample>& debris,
-      const float planetRadius)
-{
-    AssertRelease(debris.size() == rocketManager.DebrisCount());
-    if (!phase.FbParentPoseValid)
-        return false;
-
-    forrange(debrisIndex, 0, rocketManager.DebrisCount())
-    {
-        const RocketGroupSample& group = debris[debrisIndex];
-        if (!group.FbValid)
-            continue;
-
-        const float Altitude = Max(0.f, Length(group.FPosition - phase.FParentPosition) - planetRadius);
-        const float rho = atmosphereModule->DensityAt(Altitude);
-        if (rho < 1e-6f)
-            continue;
-
-        float q = 0.f;
-        vec3 vHat;
-        if (!ComputeDynamicPressureAndVHat(rho, group.FVelocity, phase.FParentVelocity, q, vHat))
-            continue;
-
-        const EntityId RootId = rocketManager.RootIdForDebrisIndex(debrisIndex);
-        std::vector<RocketDrag::Part> parts;
-        parts.reserve(rocketManager.DebrisPartSize(debrisIndex));
-        forrange(i, 0, rocketManager.DebrisPartSize(debrisIndex))
-            AppendPart(rigidbodyAccessor, rocketPartAeroAccessor, rocketManager.DebrisPartId(debrisIndex, i), parts);
-
-        const RocketDrag::ForceAndMoment drag = RocketDrag::Sum(parts.data(), (int)parts.size(), q, vHat, group.FPosition);
-        rocketManager.ApplyForceToAllBodiesInDebrisIndex(rigidbodyAccessor, debrisIndex, drag.FForce / group.FMass, true);
-
-        const RigidbodyModule* rootBody = rigidbodyAccessor[RootId];
-        AssertRelease(rootBody != nullptr);
-        Physics::AddTorqueToBody(rootBody->BodyHandle(), drag.FTorque);
-    }
 
     return true;
 }
@@ -158,7 +112,6 @@ void RocketDragSystem::VirtualUpdate()
     ModuleAccessor<PlanetGravityModule> planetGravityAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RocketPartAeroModule> rocketPartAeroAccessor(EEntityWorlds::STANDARD);
 
-    AssertRelease(rocketManagerAccessor.size() <= 1);
     foreachitemconst(rocketManager, rocketManagerAccessor)
     {
         const RocketFlightSampledDataModule* sample = sampleAccessor[rocketManager.UnitId()];
@@ -175,7 +128,6 @@ void RocketDragSystem::VirtualUpdate()
         AssertRelease(gravityModule != nullptr);
 
         RocketDragHelpers::ComputeDragForActiveBodies(rigidbodyAccessor, rocketPartAeroAccessor, rocketManager, phase);
-        RocketDragHelpers::ComputeDragForDebris(rigidbodyAccessor, rocketPartAeroAccessor, rocketManager, atmosphereModule, phase, sample->Debris(), gravityModule->PlanetRadius());
     }
 }
 } // namespace ECSEngine

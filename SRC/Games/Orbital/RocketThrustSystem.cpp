@@ -49,7 +49,7 @@ void RocketThrustSystem::VirtualUpdate()
     ModuleAccessor<NozzleEngineModule> nozzleEngineAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<FuelTankModule> bodyTankAccessor(EEntityWorlds::STANDARD);
 
-    AssertRelease(rocketManagerAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
+    AssertRelease(playerControlledRocketAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
     const float DT = TimeManager::GameplayDeltaTime();
 
     // 1. Set the throttle
@@ -125,7 +125,31 @@ void RocketThrustSystem::VirtualUpdate()
         nozzleEngine.SetPropulsionApplied(PropulsionForce);
     }
 
-    // 3. Consumme the maneuver node
+    // 3. Record firing on every rocket. Coast energy reads this flag.
+    foreachitem(rocketManager, rocketManagerAccessor)
+    {
+        std::vector<EntityId> RocketEngines;
+        rocketManager.ActiveEngines(RocketEngines);
+
+        bool bEngineFiring = false;
+        foreachitemconst(EngineId, RocketEngines)
+        {
+            NozzleEngineModule* nozzleEngine = nozzleEngineAccessor[EngineId];
+            AssertRelease(nozzleEngine != nullptr);
+            if (!nozzleEngine->IsActivated())
+                continue;
+
+            if (LengthSq(nozzleEngine->PropulsionApplied()) < 1e-4f)
+                continue;
+
+            bEngineFiring = true;
+            break;
+        }
+
+        rocketManager.SetEngineFiring(bEngineFiring);
+    }
+
+    // 4. Consumme the maneuver node
     foreachitem(controlledRocket, playerControlledRocketAccessor)
     {
         const EntityId& controlledRocketId = controlledRocket.ControlledRocket();
@@ -138,38 +162,14 @@ void RocketThrustSystem::VirtualUpdate()
         std::vector<EntityId> RocketEngines;
         rocketManager->ActiveEngines(RocketEngines);
         if (RocketEngines.empty())
-        {
-            rocketManager->SetEngineFiring(false);
             continue;
-        }
 
         ManeuverNode& maneuverNode = controlledRocket.GetManeuverNode();
         const RocketFlightPhaseSample& phase = sample->PreForce();
         const float mass = phase.FVessel.FMass;
         if (!(maneuverNode.Active() && phase.FVessel.FbValid && phase.FbParentPoseValid && mass > 0.f))
-        {
-            // Set the engine firing flag on the rocket manager
-            bool bEngineFiring = false;
-            foreachitemconst(EngineId, RocketEngines)
-            {
-                NozzleEngineModule* nozzleEngine = nozzleEngineAccessor[EngineId];
-                AssertRelease(nozzleEngine != nullptr);
-                if (!nozzleEngine->IsActivated())
-                {
-                    continue;
-                }
-
-                if (LengthSq(nozzleEngine->PropulsionApplied()) < 1e-4f)
-                    continue;
-
-                bEngineFiring = true;
-            }
-
-            rocketManager->SetEngineFiring(bEngineFiring);
             continue;
-        }
 
-        bool bEngineFiring = false;
         foreachitemconst(EngineId, RocketEngines)
         {
             NozzleEngineModule* nozzleEngine = nozzleEngineAccessor[EngineId];
@@ -183,7 +183,6 @@ void RocketThrustSystem::VirtualUpdate()
             if (LengthSq(nozzleEngine->PropulsionApplied()) < 1e-4f)
                 continue;
 
-            bEngineFiring = true;
             const vec3 WorldDV = nozzleEngine->PropulsionApplied() * DT / mass;
             vec3 relativePosition;
             vec3 relativeVelocity;
@@ -216,8 +215,6 @@ void RocketThrustSystem::VirtualUpdate()
                 }
             }
         }
-
-        rocketManager->SetEngineFiring(bEngineFiring);
     }
 }
 } // namespace ECSEngine

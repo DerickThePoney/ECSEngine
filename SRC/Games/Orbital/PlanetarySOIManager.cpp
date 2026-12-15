@@ -89,78 +89,77 @@ bool PlanetarySOIManager::Update()
 
     UpdateAccessHelpers accessHelpers;
 
-    AssertRelease(accessHelpers.Accessor<RocketManagerModule>().size() <= 1);
-    if (accessHelpers.Accessor<RocketManagerModule>().size() == 0)
-        return false;
-
-    RocketManagerModule& rocketManager = *accessHelpers.Accessor<RocketManagerModule>().begin();
-    const RocketFlightSampledDataModule* sample = accessHelpers.GetModule<RocketFlightSampledDataModule>(rocketManager.UnitId());
-    AssertRelease(sample != nullptr);
-    vec3 RocketPosition;
-    if (sample->Current().FVessel.FbValid)
-        RocketPosition = sample->Current().FVessel.FPosition;
-    else if (!rocketManager.ComputeActiveCenterOfMass(accessHelpers.Accessor<RigidbodyModule>(), RocketPosition))
-        return false;
-
-    EntityId RocketGravity = rocketManager.CurrentGravityTarget();
-    if (!RocketGravity.Valid())
+    bool bChanged = false;
+    foreachitem(rocketManager, accessHelpers.Accessor<RocketManagerModule>())
     {
-        RocketGravity = FPlanetNodes[0].FPlanetId;
-    }
+        const RocketFlightSampledDataModule* sample = accessHelpers.GetModule<RocketFlightSampledDataModule>(rocketManager.UnitId());
+        AssertRelease(sample != nullptr);
+        vec3 RocketPosition;
+        if (sample->Current().FVessel.FbValid)
+            RocketPosition = sample->Current().FVessel.FPosition;
+        else if (!rocketManager.ComputeActiveCenterOfMass(accessHelpers.Accessor<RigidbodyModule>(), RocketPosition))
+            continue;
 
-    bool bShouldContinueSearching = true;
-
-    std::queue<EntityId> targetsToSearch;
-    targetsToSearch.push(RocketGravity);
-    while (!targetsToSearch.empty())
-    {
-        EntityId CurrentTarget = targetsToSearch.front();
-        targetsToSearch.pop();
-
-        AssertRelease(FEntityToNodeIdx.find(CurrentTarget) != FEntityToNodeIdx.end());
-        const PlanetNode& targetNode = FPlanetNodes[FEntityToNodeIdx[CurrentTarget]];
-
-        if (targetNode.FParentPlanetId.Valid())
+        EntityId RocketGravity = rocketManager.CurrentGravityTarget();
+        if (!RocketGravity.Valid())
         {
-            // Finite SOI, need to check that we're still in
-            const PlanetaryBodySampledDataModule* targetSample = accessHelpers.GetModule<PlanetaryBodySampledDataModule>(CurrentTarget);
-            AssertRelease(targetSample != nullptr);
-
-            vec3 TargetPosition;
-            if (targetSample->Sample().FbValid)
-            {
-                TargetPosition = targetSample->Sample().FPosition;
-            }
-            else
-            {
-                RigidbodyModule* targetBody = accessHelpers.GetModule<RigidbodyModule>(CurrentTarget);
-                AssertRelease(targetBody != nullptr);
-                Physics::GetBodyCenterOfMass(targetBody->BodyHandle(), TargetPosition);
-            }
-
-            const float DistanceToTargetSq = LengthSq(RocketPosition - TargetPosition);
-
-            const float stayingInRadius = 1.02f * targetNode.FSOIRadius;
-            if (DistanceToTargetSq > stayingInRadius * stayingInRadius)
-            {
-                RocketGravity = targetNode.FParentPlanetId;
-                break;
-            }
-
-            if (DistanceToTargetSq <= targetNode.FSOIRadius * targetNode.FSOIRadius)
-            {
-                RocketGravity = CurrentTarget;
-            }
+            RocketGravity = FPlanetNodes[0].FPlanetId;
         }
 
-        foreachitem(childPlanet, targetNode.FPlanetChildren)
+        bool bShouldContinueSearching = true;
+
+        std::queue<EntityId> targetsToSearch;
+        targetsToSearch.push(RocketGravity);
+        while (!targetsToSearch.empty())
         {
-            targetsToSearch.push(childPlanet);
+            EntityId CurrentTarget = targetsToSearch.front();
+            targetsToSearch.pop();
+
+            AssertRelease(FEntityToNodeIdx.find(CurrentTarget) != FEntityToNodeIdx.end());
+            const PlanetNode& targetNode = FPlanetNodes[FEntityToNodeIdx[CurrentTarget]];
+
+            if (targetNode.FParentPlanetId.Valid())
+            {
+                // Finite SOI, need to check that we're still in
+                const PlanetaryBodySampledDataModule* targetSample = accessHelpers.GetModule<PlanetaryBodySampledDataModule>(CurrentTarget);
+                AssertRelease(targetSample != nullptr);
+
+                vec3 TargetPosition;
+                if (targetSample->Sample().FbValid)
+                {
+                    TargetPosition = targetSample->Sample().FPosition;
+                }
+                else
+                {
+                    RigidbodyModule* targetBody = accessHelpers.GetModule<RigidbodyModule>(CurrentTarget);
+                    AssertRelease(targetBody != nullptr);
+                    Physics::GetBodyCenterOfMass(targetBody->BodyHandle(), TargetPosition);
+                }
+
+                const float DistanceToTargetSq = LengthSq(RocketPosition - TargetPosition);
+
+                const float stayingInRadius = 1.02f * targetNode.FSOIRadius;
+                if (DistanceToTargetSq > stayingInRadius * stayingInRadius)
+                {
+                    RocketGravity = targetNode.FParentPlanetId;
+                    break;
+                }
+
+                if (DistanceToTargetSq <= targetNode.FSOIRadius * targetNode.FSOIRadius)
+                {
+                    RocketGravity = CurrentTarget;
+                }
+            }
+
+            foreachitem(childPlanet, targetNode.FPlanetChildren)
+            {
+                targetsToSearch.push(childPlanet);
+            }
         }
+        bChanged = bChanged || rocketManager.CurrentGravityTarget() != RocketGravity;
+        rocketManager.SetCurrentGravityTarget(RocketGravity);
     }
 
-    const bool bChanged = rocketManager.CurrentGravityTarget() != RocketGravity;
-    rocketManager.SetCurrentGravityTarget(RocketGravity);
     return bChanged;
 }
 

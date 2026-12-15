@@ -45,26 +45,6 @@ bool ApplyGravityOnActiveGroup(ModuleAccessor<RigidbodyModule>& rigidbodyAccesso
     rocket->ApplyForceToAllActiveBodies(rigidbodyAccessor, gravityAcceleration, true);
     return true;
 }
-
-bool ApplyGravityOnDebris(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
-      RocketManagerModule* rocket,
-      const std::vector<RocketGroupSample>& debris,
-      const vec3& planetPos,
-      const vec3& planetSpeedGravityTerm,
-      const float Mu)
-{
-    AssertRelease(debris.size() == rocket->DebrisCount());
-    forrange(i, 0, rocket->DebrisCount())
-    {
-        if (!debris[i].FbValid)
-            continue;
-
-        vec3 gravityAcceleration = ComputeGravityDueToPlanet(debris[i].FPosition, planetPos, Mu) + planetSpeedGravityTerm;
-
-        rocket->ApplyForceToAllBodiesInDebrisIndex(rigidbodyAccessor, i, gravityAcceleration, true);
-    }
-    return true;
-}
 } // namespace PlanetGravityHelpers
 
 void PlanetGravitySystem::VirtualInit()
@@ -128,8 +108,8 @@ void PlanetGravitySystem::VirtualUpdate()
             planetSpeedGravityTerm -= float(orbitFollowerModule->MeanMotion() * orbitFollowerModule->MeanMotion()) * Offset;
         }
 
-        PlanetGravityHelpers::ApplyGravityOnActiveGroup(rigidbodyAccessor, &rocket, phase.FVessel, phase.FParentPosition, planetSpeedGravityTerm, planetGravity->PlanetGravityConstant());
-        PlanetGravityHelpers::ApplyGravityOnDebris(rigidbodyAccessor, &rocket, sample->Debris(), phase.FParentPosition, planetSpeedGravityTerm, planetGravity->PlanetGravityConstant());
+        PlanetGravityHelpers::ApplyGravityOnActiveGroup(
+              rigidbodyAccessor, &rocket, phase.FVessel, phase.FParentPosition, planetSpeedGravityTerm, planetGravity->PlanetGravityConstant());
     }
 }
 } // namespace ECSEngine

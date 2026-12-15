@@ -92,14 +92,9 @@ public:
     void UsePreForce() { FSlot = ERocketFlightSampleSlot::PreForce; }
     void UsePostPhysics() { FSlot = ERocketFlightSampleSlot::PostPhysics; }
 
-    // Parallel to RocketManagerModule debris. Pre-force only. The post-physics phase does not carry debris.
-    const std::vector<RocketGroupSample>& Debris() const { return FDebris; }
-    std::vector<RocketGroupSample>& Debris() { return FDebris; }
-
 private:
     RocketFlightPhaseSample FPreForce;
     RocketFlightPhaseSample FPostPhysics;
-    std::vector<RocketGroupSample> FDebris;
     ERocketFlightSampleSlot FSlot = ERocketFlightSampleSlot::PostPhysics;
 };
 

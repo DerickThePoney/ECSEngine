@@ -1,6 +1,5 @@
 #pragma once
 #include "CoastEnergyCorrectionSystem.h"
-#include "DebrisLifetimeSystem.h"
 #include "ECSGameplay_Common/IScenarioUpdater.h"
 #include "ECSGameplay_Common/PhysicsUpdateSystem.h"
 #include "ECSGameplay_Common/SynchroWithRenderSystem.h"
@@ -8,11 +7,10 @@
 #include "KeplerWarpCaptureSystem.h"
 #include "OrbitalCameraMoverSystem.h"
 #include "PhysicsFloatingOriginSystem.h"
-#include "PlanetaryBodySampleDataSystem.h"
 #include "PlanetGravitySystem.h"
 #include "PlanetOrbitDrawerSystem.h"
 #include "PlanetOrbitalPathFollowingSystem.h"
-#include "RocketTrajectoryDrawerSystem.h"
+#include "PlanetaryBodySampleDataSystem.h"
 #include "RocketControllerSystem.h"
 #include "RocketDragSystem.h"
 #include "RocketFlightSampleDataSystem.h"
@@ -22,6 +20,7 @@
 #include "RocketStagingSystem.h"
 #include "RocketSteeringSystem.h"
 #include "RocketThrustSystem.h"
+#include "RocketTrajectoryDrawerSystem.h"
 #include "RocketUIController.h"
 
 namespace ECSEngine
@@ -60,7 +59,6 @@ private:
     RocketDragSystem FRocketDragSystem;
     RocketFlightSampleDataSystem FRocketFlightSampleDataSystem;
     PlanetaryBodySampleDataSystem FPlanetaryBodySampleDataSystem;
-    DebrisLifetimeSystem FDebrisLifetimeSystem;
     PlanetGravitySystem FPlanetGravitySystem;
     CoastEnergyCorrectionSystem FCoastEnergyCorrectionSystem;
     RocketManeuverNodeSystem FRocketManeuverNodeSystem;
