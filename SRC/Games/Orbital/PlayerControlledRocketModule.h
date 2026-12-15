@@ -19,10 +19,17 @@ public:
 
     Module* CreateInstance(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters) const override;
 
-    SERIALIZE() { }
+    SERIALIZE() { PROPERTYFIELD(RocketCameraMoverTemplateName, ""); }
+
+    const EntityTemplate* GetRocketCameraMoverTemplate() const { return FRocketCameraMoverTemplate; }
 
 protected:
     void VirtualDrawEditor() override;
+    void VirtualPostLoad() override;
+
+private:
+    std::string FRocketCameraMoverTemplateName;
+    const EntityTemplate* FRocketCameraMoverTemplate = nullptr;
 };
 
 enum class ESASMode : u8
@@ -83,6 +90,12 @@ public:
 
     const ManeuverNode& GetManeuverNode() const { return FManeuverNode; }
     ManeuverNode& GetManeuverNode() { return FManeuverNode; }
+
+    bool WantsStaging() const { return FbWantsStaging; }
+    void SetStaging(bool Value) { FbWantsStaging = Value; }
+
+    template<typename RocketManagerAccessor, typename RigidbodyAccessor, typename EngineAccessor>
+    bool Stage(RocketManagerAccessor& RocketManagers, const RigidbodyAccessor& Rigidbodies, EngineAccessor& Engines);
 
 private:
     ManeuverNode FManeuverNode;

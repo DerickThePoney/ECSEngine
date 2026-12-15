@@ -6,14 +6,14 @@
 #include "ECSCore/ModuleAccessor.h"
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
-#include "RocketManagerModule.h"
+#include "PlayerControlledRocketModule.h"
 #include "TimeWarpManager.h"
 
 namespace ECSEngine
 {
 RocketControllerSystem::RocketControllerSystem()
 {
-    RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlayerControlledRocketModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
 
     FRight.FKeyboardKey = InputKeyNames::INPUT_KEY_RIGHT;
@@ -56,13 +56,13 @@ void RocketControllerSystem::VirtualUpdate()
 {
     ModuleSystem::VirtualUpdate();
 
-    ModuleAccessor<RocketManagerModule> rocketManagerAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlayerControlledRocketModule> playerControlledRocketAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
 
-    AssertRelease(rocketManagerAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
+    AssertRelease(playerControlledRocketAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
 
     const float DT = TimeManager::FrameDeltaTime();
-    foreachitem(rocketManager, rocketManagerAccessor)
+    foreachitem(playerControlledRocket, playerControlledRocketAccessor)
     {
         vec3 TargetAngle{ 0.f };
         bool bIsSteering = false;
@@ -90,30 +90,30 @@ void RocketControllerSystem::VirtualUpdate()
             bIsSteering = true;
         }
 
-        rocketManager.SetTargetSteeringAngle(TargetAngle);
-        rocketManager.SetIsSteering(bIsSteering);
+        playerControlledRocket.SetTargetSteeringAngle(TargetAngle);
+        playerControlledRocket.SetIsSteering(bIsSteering);
 
         if (FFullThrottle.Evaluate())
-            rocketManager.SetRocketThrottle(1.f);
+            playerControlledRocket.SetRocketThrottle(1.f);
         else if (FCutThrottle.Evaluate())
-            rocketManager.SetRocketThrottle(0.f);
+            playerControlledRocket.SetRocketThrottle(0.f);
         else
         {
-            float CurrentThrottle = rocketManager.RocketThrottle();
+            float CurrentThrottle = playerControlledRocket.RocketThrottle();
             if (FIncreaseThrottle.Evaluate())
                 CurrentThrottle += 0.3f * DT;
             else if (FDecreaseThrottle.Evaluate())
                 CurrentThrottle -= 0.3f * DT;
 
-            rocketManager.SetRocketThrottle(CurrentThrottle);
+            playerControlledRocket.SetRocketThrottle(CurrentThrottle);
         }
 
-        bool bSASActivated = rocketManager.SASActivated();
+        bool bSASActivated = playerControlledRocket.SASActivated();
         if (FSASToggle.Evaluate())
             bSASActivated = !bSASActivated;
-        rocketManager.SetSASActivated(bSASActivated);
+        playerControlledRocket.SetSASActivated(bSASActivated);
 
-        if (rocketManager.RocketThrottle() > 0.f)
+        if (playerControlledRocket.RocketThrottle() > 0.f)
         {
             TimeWarpManager::Instance().SetTimeWarpIndex(0);
         }
@@ -129,7 +129,7 @@ void RocketControllerSystem::VirtualUpdate()
         {
             if (FStage.Evaluate())
             {
-                rocketManager.SetStaging(true);
+                playerControlledRocket.SetStaging(true);
             }
         }
     }

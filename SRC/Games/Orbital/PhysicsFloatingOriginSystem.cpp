@@ -8,6 +8,7 @@
 #include "ECSGameplay_Common/RigidbodyModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "Physics/PhysicsEngineConfiguration.h"
+#include "PlayerControlledRocketModule.h"
 #include "RenderingCore/GFXRepresentationManager.h"
 #include "RocketManagerModule.h"
 
@@ -16,6 +17,7 @@ namespace ECSEngine
 
 PhysicsFloatingOriginSystem::PhysicsFloatingOriginSystem()
 {
+    RegisterDependency<PlayerControlledRocketModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PhysicsFloatingOriginModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
@@ -29,6 +31,7 @@ void PhysicsFloatingOriginSystem::VirtualUpdate()
         return;
 
     ModuleAccessor<RocketManagerModule> rocketManagerAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlayerControlledRocketModule> playerControlledRocketAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PhysicsFloatingOriginModule> floatingOriginAccessor(EEntityWorlds::STANDARD);
 
@@ -36,7 +39,10 @@ void PhysicsFloatingOriginSystem::VirtualUpdate()
 
     foreachitem(floatingOrigin, floatingOriginAccessor)
     {
-        const RocketManagerModule* rocketManager = rocketManagerAccessor[floatingOrigin.UnitId()];
+        const PlayerControlledRocketModule* controlledRocket = playerControlledRocketAccessor[floatingOrigin.UnitId()];
+        AssertRelease(controlledRocket != nullptr);
+
+        const RocketManagerModule* rocketManager = rocketManagerAccessor[controlledRocket->ControlledRocket()];
         AssertRelease(rocketManager != nullptr);
 
         vec3 rocketCOM;

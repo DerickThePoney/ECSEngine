@@ -12,6 +12,7 @@
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
 #include "PlanetaryBodySampledDataModule.h"
+#include "PlayerControlledRocketModule.h"
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawerSystem.h"
@@ -47,14 +48,14 @@ quat OrientationAlignNose(const vec3& noseDirection, const quat& reference)
     return quat(axis, angle) * reference;
 }
 
-void ComputeSASTarget(RocketManagerModule& rocketManager, const RocketFlightPhaseSample& phase, const RocketTrajectoryDrawerSystem* drawer)
+void ComputeSASTarget(PlayerControlledRocketModule& controlledRocket, const RocketFlightPhaseSample& phase, const RocketTrajectoryDrawerSystem* drawer)
 {
-    if (rocketManager.SASMode() == ESASMode::STABILITY)
+    if (controlledRocket.SASMode() == ESASMode::STABILITY)
     {
-        if (rocketManager.HasSASTarget())
+        if (controlledRocket.HasSASTarget())
             return;
 
-        rocketManager.SetSASTarget(phase.FRootOrientation);
+        controlledRocket.SetSASTarget(phase.FRootOrientation);
         return;
     }
 
@@ -68,7 +69,7 @@ void ComputeSASTarget(RocketManagerModule& rocketManager, const RocketFlightPhas
         return;
 
     vec3 TargetDirection;
-    switch (rocketManager.SASMode())
+    switch (controlledRocket.SASMode())
     {
     case ESASMode::PROGRADE:
         if (LengthSq(rocketVelocity) < 0.25f)
@@ -99,7 +100,7 @@ void ComputeSASTarget(RocketManagerModule& rocketManager, const RocketFlightPhas
     case ESASMode::MANEUVER_TARGET:
     {
         // BurnCommand is prograde, normal, and radial at the node. An inactive node, or a frame that cannot be built, keeps the previous target.
-        const ManeuverNode& node = rocketManager.GetManeuverNode();
+        const ManeuverNode& node = controlledRocket.GetManeuverNode();
         if (!node.Active() || node.TimeToNode() < 0.0)
             return;
 
@@ -137,17 +138,18 @@ void ComputeSASTarget(RocketManagerModule& rocketManager, const RocketFlightPhas
     }
 
     quat reference;
-    if (rocketManager.HasSASTarget())
-        reference = rocketManager.SASTarget();
+    if (controlledRocket.HasSASTarget())
+        reference = controlledRocket.SASTarget();
     else
         reference = phase.FRootOrientation;
 
-    rocketManager.SetSASTarget(OrientationAlignNose(TargetDirection, reference));
+    controlledRocket.SetSASTarget(OrientationAlignNose(TargetDirection, reference));
 }
 } // namespace SASHelpers
 
 RocketSASSystem::RocketSASSystem()
 {
+    RegisterDependency<PlayerControlledRocketModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
@@ -160,34 +162,35 @@ void RocketSASSystem::VirtualUpdate()
 {
     ModuleSystem::VirtualUpdate();
 
+    ModuleAccessor<PlayerControlledRocketModule> playerControlledRocketAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RocketManagerModule> rocketManagerAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RocketFlightSampledDataModule> sampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
 
-    AssertRelease(rocketManagerAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
+    AssertRelease(playerControlledRocketAccessor.size() <= 1); // Pour l'instant on en prend qu'un !!
 
     const float DT = TimeManager::GameplayDeltaTime();
-    foreachitem(rocketManager, rocketManagerAccessor)
+    foreachitem(controlledRocket, playerControlledRocketAccessor)
     {
-        const RocketFlightSampledDataModule* sample = sampleAccessor[rocketManager.UnitId()];
+        const RocketFlightSampledDataModule* sample = sampleAccessor[controlledRocket.ControlledRocket()];
         AssertRelease(sample != nullptr);
         const RocketFlightPhaseSample& phase = sample->PreForce();
 
-        if (!rocketManager.SASActivated())
+        if (!controlledRocket.SASActivated())
             continue;
 
-        SASHelpers::ComputeSASTarget(rocketManager, phase, FTrajectoryDrawer);
+        SASHelpers::ComputeSASTarget(controlledRocket, phase, FTrajectoryDrawer);
 
-        if (!rocketManager.HasSASTarget())
+        if (!controlledRocket.HasSASTarget())
             continue;
 
         ADJUSTABLE_DEBUG_PARAMETER_SINGLE(maxTorque, 300.f, "Max torque", "SAS", 15.f, 5000.f);
         ADJUSTABLE_DEBUG_PARAMETER_SINGLE(timeToTarget, 1.f, "Arrive time to target", "SAS", 0.1f, 5.f);
         ADJUSTABLE_DEBUG_PARAMETER_SINGLE(maxAngSpeed, 2.f, "Max ang speed", "SAS", 0.1f, 10.f);
-        if (rocketManager.SASMode() == ESASMode::STABILITY && rocketManager.IsSteering() && phase.FbInertiaValid)
+        if (controlledRocket.SASMode() == ESASMode::STABILITY && controlledRocket.IsSteering() && phase.FbInertiaValid)
         {
             // Rotate the SAS target. A cancelled stick or a zero inertia would put a NaN in the hold.
-            const vec3 TargetSteering = rocketManager.TargetSteeringAngle();
+            const vec3 TargetSteering = controlledRocket.TargetSteeringAngle();
             // The stick is a nozzle euler angle. That gimbal turns the nose toward (x, 0, -z).
             // Using (x, 0, z) as the rotation axis swung the hold 90 degrees: down moved the nose on +X.
             const vec3 Stick = (mat4(phase.FRootOrientation) * vec4(-TargetSteering.z, 0.f, -TargetSteering.x, 0.f)).xyz();
@@ -199,15 +202,18 @@ void RocketSASSystem::VirtualUpdate()
                 {
                     const float steerRate = Min(maxAngSpeed, (maxTorque / stackInertia) * timeToTarget);
                     const quat delta(Axis, steerRate * DT);
-                    rocketManager.SetSASTarget(Normalize(delta * rocketManager.SASTarget()));
+                    controlledRocket.SetSASTarget(Normalize(delta * controlledRocket.SASTarget()));
                 }
             }
         }
 
         // Steer towards target
-        const RigidbodyModule* rootBody = rigidbodyAccessor[rocketManager.RootId()];
+        const RocketManagerModule* rocketManager = rocketManagerAccessor[controlledRocket.ControlledRocket()];
+        AssertRelease(rocketManager != nullptr);
+
+        const RigidbodyModule* rootBody = rigidbodyAccessor[rocketManager->RootId()];
         const quat qCurrent = phase.FRootOrientation;
-        quat qError = rocketManager.SASTarget() * Conjugate(qCurrent);
+        quat qError = controlledRocket.SASTarget() * Conjugate(qCurrent);
 
         if (qError.w < 0)
         {

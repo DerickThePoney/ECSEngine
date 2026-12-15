@@ -37,13 +37,6 @@ void RocketManagerModuleTemplate::VirtualDrawEditor()
         FRecipe.DrawInEditor();
     }
 
-    const auto OldTemplateCamera = FRocketCameraMoverTemplateName;
-    EDITOR_PROPERTY_ENTITY_TEMPLATE("Rocket Camera Mover", FRocketCameraMoverTemplate, FRocketCameraMoverTemplateName);
-    if (FRocketCameraMoverTemplateName != OldTemplateCamera)
-    {
-        FRocketCameraMoverTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FRocketCameraMoverTemplateName);
-    }
-
     EDITOR_PROPERTY_SIMPLE("Debris max lifetime", FDebrisMaxLifetime);
     EDITOR_PROPERTY_SIMPLE("Debris cull radius", FDebrisCullRadius);
 }
@@ -110,8 +103,6 @@ bool LivePartReaches(const RocketPartGroup& group, i32 startRecipe, i32 targetRe
 
 void RocketManagerModuleTemplate::VirtualPostLoad()
 {
-    FRocketCameraMoverTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FRocketCameraMoverTemplateName);
-
     FRecipe.FetchEntityTemplates();
 
     const std::vector<RocketPartRecipe>& parts = FRecipe.FRocketPartRecipes;
@@ -218,11 +209,6 @@ void RocketManagerModule::VirtualInit(const EntityId& parUnitId, const ModulePar
 
     // Create the rocket
     RocketRuntime::BuildRocketRuntime(FActive, moduleTemplate->Recipe(), Position, EulerAngles);
-
-    // Create camera mover template
-    ModuleParameters::ParameterContainer CamContainer = parParameters;
-    CamContainer.Set<ModuleParameters::TargetId>(parUnitId);
-    EntityFactory::RequestCreateEntity(moduleTemplate->GetRocketCameraMoverTemplate(), CamContainer);
 }
 
 void RocketManagerModule::SetCurrentGravityTarget(const EntityId& Value)
@@ -344,11 +330,6 @@ const EntityId& RocketManagerModule::DebrisPartId(u32 DebrisIndex, u32 PartIndex
 template<typename RigidbodyAccessor, typename EngineAccessor>
 bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAccessor& Engines)
 {
-    if (!FbWantsStaging)
-        return false;
-
-    FbWantsStaging = false;
-
     const RocketManagerModuleTemplate* moduleTemplate = Template<RocketManagerModuleTemplate>();
 
     if (FCurrentStagingGroupIndex >= moduleTemplate->Recipe().FStagingGroups.size())

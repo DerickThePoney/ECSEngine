@@ -27,14 +27,11 @@ public:
     SERIALIZE()
     {
         PROPERTYFIELD(Recipe, RocketRecipe{ });
-        PROPERTYFIELD(RocketCameraMoverTemplateName, "");
         PROPERTYFIELD(DebrisMaxLifetime, 10.f * 60.f);
         PROPERTYFIELD(DebrisCullRadius, 4000.f);
     }
 
     const RocketRecipe& Recipe() const { return FRecipe; }
-
-    const EntityTemplate* GetRocketCameraMoverTemplate() const { return FRocketCameraMoverTemplate; }
 
     float DebrisMaxLifetime() const { return FDebrisMaxLifetime; }
     float DebrisCullRadius() const { return FDebrisCullRadius; }
@@ -45,9 +42,6 @@ protected:
 
 private:
     RocketRecipe FRecipe;
-
-    std::string FRocketCameraMoverTemplateName;
-    const EntityTemplate* FRocketCameraMoverTemplate = nullptr;
 
     float FDebrisMaxLifetime = 10.f * 60.f;
     float FDebrisCullRadius = 4000.f;

@@ -8,14 +8,14 @@
 #include "ECSCore/WorldIds.h"
 #include "ECSGameplay_Common/RigidbodyModule.h"
 #include "KeplerPropagator.h"
+#include "ManeuverNodeHelpers.h"
 #include "OrbitalPathFollowerModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlanetGravityModule.h"
 #include "PlanetaryBodySampledDataModule.h"
 #include "PlanetarySOIManager.h"
-#include "ManeuverNodeHelpers.h"
+#include "PlayerControlledRocketModule.h"
 #include "RocketFlightSampledDataModule.h"
-#include "RocketManagerModule.h"
 #include "RocketTrajectoryDrawConfig.h"
 
 namespace ECSEngine
@@ -530,7 +530,7 @@ bool PredictCoastRelativeMotion(const RocketFlightPhaseSample& phase, double tim
 
 RocketTrajectoryDrawerSystem::RocketTrajectoryDrawerSystem()
 {
-    RegisterDependency<RocketManagerModule>(EEntityWorlds::STANDARD);
+    RegisterDependency<PlayerControlledRocketModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RocketFlightSampledDataModule>(EEntityWorlds::STANDARD);
     RegisterDependency<RigidbodyModule>(EEntityWorlds::STANDARD);
     RegisterDependency<PlanetaryBodySampledDataModule>(EEntityWorlds::STANDARD);
@@ -581,19 +581,19 @@ void RocketTrajectoryDrawerSystem::Build()
     if (sampleCount < 2)
         return;
 
-    ModuleAccessor<RocketManagerModule> rocketAccessor(EEntityWorlds::STANDARD);
+    ModuleAccessor<PlayerControlledRocketModule> playerControlledRocketAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RocketFlightSampledDataModule> sampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<RigidbodyModule> rigidbodyAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetaryBodySampledDataModule> bodySampleAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<PlanetGravityModule> gravityAccessor(EEntityWorlds::STANDARD);
     ModuleAccessor<OrbitalPathFollowerModule> followerAccessor(EEntityWorlds::STANDARD);
 
-    AssertRelease(rocketAccessor.size() <= 1);
-    if (rocketAccessor.size() == 0)
+    AssertRelease(playerControlledRocketAccessor.size() <= 1);
+    if (playerControlledRocketAccessor.size() == 0)
         return;
 
-    RocketManagerModule& rocket = *rocketAccessor.begin();
-    const RocketFlightSampledDataModule* sample = sampleAccessor[rocket.UnitId()];
+    PlayerControlledRocketModule& controlledRocket = *playerControlledRocketAccessor.begin();
+    const RocketFlightSampledDataModule* sample = sampleAccessor[controlledRocket.ControlledRocket()];
     AssertRelease(sample != nullptr);
     const RocketFlightPhaseSample& phase = sample->PostPhysics();
     if (!phase.FVessel.FbValid || !phase.FbParentPoseValid || !phase.FOrbit.FbActive)
@@ -631,7 +631,7 @@ void RocketTrajectoryDrawerSystem::Build()
     }
 
     // Second propagator. Walk the same coast to the node, turn the prograde/normal/radial burn into a world delta-v, and sample that orbit.
-    const ManeuverNode& node = rocket.GetManeuverNode();
+    const ManeuverNode& node = controlledRocket.GetManeuverNode();
     if (!node.Active() || node.TimeToNode() < 0.0)
         return;
 
