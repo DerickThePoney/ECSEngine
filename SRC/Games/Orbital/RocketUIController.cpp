@@ -16,6 +16,7 @@
 #include "PlanetAtmosphereModule.h"
 #include "PlanetGravityModule.h"
 #include "PlanetaryBodySampledDataModule.h"
+#include "PlayerControlledRocketModule.h"
 #include "RenderingCore/DrawCommands.h"
 #include "RocketCameraMoverModule.h"
 #include "RocketFlightSampledDataModule.h"
@@ -27,6 +28,7 @@ namespace ECSEngine
 namespace UI
 {
 using AccessHelpers = ScopedModuleAccessor<MC<RocketManagerModule, EEntityWorlds::STANDARD>,
+      MC<PlayerControlledRocketModule, EEntityWorlds::STANDARD>,
       MC<RocketFlightSampledDataModule, EEntityWorlds::STANDARD>,
       MC<RigidbodyModule, EEntityWorlds::STANDARD>,
       MC<PlanetGravityModule, EEntityWorlds::STANDARD>,
@@ -44,8 +46,14 @@ void RocketUIController::VirtualUpdate()
 
     AccessHelpers accessHelpers;
 
+    AssertRelease(accessHelpers.Accessor<PlayerControlledRocketModule>().size() <= 1);
+    PlayerControlledRocketModule* controlledPlayer = nullptr;
+    if (accessHelpers.Accessor<PlayerControlledRocketModule>().size() == 1)
+        controlledPlayer = &accessHelpers.Accessor<PlayerControlledRocketModule>().begin().GetRef();
+
     ImGui::Begin("Rocket UI", (bool*)0, ImGuiWindowFlags_AlwaysAutoResize);
 
+    FHasSASTargetDraw = false;
     u32 rocketIndex = 0;
     foreachitem(rocketManager, accessHelpers.Accessor<RocketManagerModule>())
     {
@@ -129,42 +137,47 @@ void RocketUIController::VirtualUpdate()
         ImGui::Text("Periapsis : %.3f", periapsisAltitude);
         ImGui::Text("Apoapsis : %.3f", (energy < 0) ? apoapsisAltitude : -1.f);
 
-        ImGui::SeparatorText("Maneuver node");
-        ManeuverNode& node = rocketManager.GetManeuverNode();
-        if (!node.Active())
-        {
-            ImGui::Text("No maneuver node");
-        }
-        else
-        {
-            ImGui::Text("Time to node : %.3f s", node.TimeToNode());
-            if (node.TimeToBurn() < 0.0)
-                ImGui::Text("Time to burn : burn now");
-            else
-                ImGui::Text("Time to burn : %.3f s", node.TimeToBurn());
+        const bool bControlled = controlledPlayer != nullptr && controlledPlayer->ControlledRocket() == rocketManager.UnitId();
 
-            // TODO PROPERLY
-            const NozzleEngineModule* burnEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngines[0]);
-            const float burnThrust = (burnEngine != nullptr) ? burnEngine->MaxThrust() : 0.f;
-            const float burnMass = phase.FVessel.FMass;
-            const float deltaV = Length(node.BurnCommand());
-            const float burnDuration = (burnMass > 0.f && burnThrust > 1.e-4f) ? deltaV * burnMass / burnThrust : 0.f;
-            ImGui::Text("Burn duration : %.3f s", burnDuration);
-
-            vec3 burnCommand = node.BurnCommand();
-            if (ImGui::DragFloat3("Prograde, normal, radial", &burnCommand.x, 1.f, 0.f, 0.f, "%.1f m/s"))
+        if (bControlled)
+        {
+            ImGui::SeparatorText("Maneuver node");
+            ManeuverNode& node = controlledPlayer->GetManeuverNode();
+            if (!node.Active())
             {
-                node.SetBurnCommand(burnCommand);
-                const double duration = (burnMass > 0.f && burnThrust > 1.e-4f) ? (double)Length(burnCommand) * (double)burnMass / (double)burnThrust : 0.0;
-                node.SetTimeToBurn(node.TimeToNode() - 0.5 * duration);
+                ImGui::Text("No maneuver node");
             }
-
-            if (ImGui::Button("Clear node"))
+            else
             {
-                node.SetActive(false);
-                node.SetBurnCommand(vec3(0.f));
-                node.SetTimeToNode(0.0);
-                node.SetTimeToBurn(0.0);
+                ImGui::Text("Time to node : %.3f s", node.TimeToNode());
+                if (node.TimeToBurn() < 0.0)
+                    ImGui::Text("Time to burn : burn now");
+                else
+                    ImGui::Text("Time to burn : %.3f s", node.TimeToBurn());
+
+                // TODO PROPERLY
+                const NozzleEngineModule* burnEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngines[0]);
+                const float burnThrust = (burnEngine != nullptr) ? burnEngine->MaxThrust() : 0.f;
+                const float burnMass = phase.FVessel.FMass;
+                const float deltaV = Length(node.BurnCommand());
+                const float burnDuration = (burnMass > 0.f && burnThrust > 1.e-4f) ? deltaV * burnMass / burnThrust : 0.f;
+                ImGui::Text("Burn duration : %.3f s", burnDuration);
+
+                vec3 burnCommand = node.BurnCommand();
+                if (ImGui::DragFloat3("Prograde, normal, radial", &burnCommand.x, 1.f, 0.f, 0.f, "%.1f m/s"))
+                {
+                    node.SetBurnCommand(burnCommand);
+                    const double duration = (burnMass > 0.f && burnThrust > 1.e-4f) ? (double)Length(burnCommand) * (double)burnMass / (double)burnThrust : 0.0;
+                    node.SetTimeToBurn(node.TimeToNode() - 0.5 * duration);
+                }
+
+                if (ImGui::Button("Clear node"))
+                {
+                    node.SetActive(false);
+                    node.SetBurnCommand(vec3(0.f));
+                    node.SetTimeToNode(0.0);
+                    node.SetTimeToBurn(0.0);
+                }
             }
         }
 
@@ -172,9 +185,12 @@ void RocketUIController::VirtualUpdate()
 
         ImGui::SeparatorText("Engine data");
         ImGui::Text("Engine activated : %d", rocketManager.EngineFiring());
-        float CurrentThrottle = rocketManager.RocketThrottle();
-        ImGui::SliderFloat("Rocket throttle", &CurrentThrottle, 0.f, 1.f);
-        rocketManager.SetRocketThrottle(CurrentThrottle);
+        if (bControlled)
+        {
+            float CurrentThrottle = controlledPlayer->RocketThrottle();
+            ImGui::SliderFloat("Rocket throttle", &CurrentThrottle, 0.f, 1.f);
+            controlledPlayer->SetRocketThrottle(CurrentThrottle);
+        }
 
         // TODO PROPERLY
         NozzleEngineModule* nozzleEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngines[0]);
@@ -197,37 +213,39 @@ void RocketUIController::VirtualUpdate()
         ImGui::Text("Thrust to weight ratio: %.3f", TWR);
         ImGui::Text("Remaining DV: %.3f", RemainingDV);
 
-        ImGui::SeparatorText("SAS data");
-        bool bSASActivated = rocketManager.SASActivated();
-        ImGui::Checkbox("SAS Activated", &bSASActivated);
-        rocketManager.SetSASActivated(bSASActivated);
-
-        int SASMode = (int)rocketManager.SASMode();
-        ImGui::RadioButton("Stability", &SASMode, (int)ESASMode::STABILITY);
-        ImGui::SameLine();
-        ImGui::RadioButton("Target", &SASMode, (int)ESASMode::MANEUVER_TARGET);
-        ImGui::SameLine();
-        ImGui::RadioButton("Prograde", &SASMode, (int)ESASMode::PROGRADE);
-        ImGui::SameLine();
-        ImGui::RadioButton("Retrograde", &SASMode, (int)ESASMode::RETROGRADE);
-        ImGui::RadioButton("Radial out", &SASMode, (int)ESASMode::RADIALOUT);
-        ImGui::SameLine();
-        ImGui::RadioButton("Radial in", &SASMode, (int)ESASMode::RADIALIN);
-        ImGui::SameLine();
-        ImGui::RadioButton("Normal", &SASMode, (int)ESASMode::NORMAL);
-        ImGui::SameLine();
-        ImGui::RadioButton("Anti-normal", &SASMode, (int)ESASMode::ANTINORMAL);
-
-        rocketManager.SetSASMode((ESASMode)SASMode);
-
-        ImGui::Checkbox("Draw SAS Target", &FDrawSASTarget);
-        FHasSASTargetDraw = false;
-        if (bSASActivated && FDrawSASTarget && rocketManager.HasSASTarget())
+        if (bControlled)
         {
-            const vec3 nose = (mat4(rocketManager.SASTarget()) * vec4(0.f, 1.f, 0.f, 0.f)).xyz();
-            FSASTargetOrigin = RocketPosition;
-            FSASTargetDirection = Normalize(nose);
-            FHasSASTargetDraw = true;
+            ImGui::SeparatorText("SAS data");
+            bool bSASActivated = controlledPlayer->SASActivated();
+            ImGui::Checkbox("SAS Activated", &bSASActivated);
+            controlledPlayer->SetSASActivated(bSASActivated);
+
+            int SASMode = (int)controlledPlayer->SASMode();
+            ImGui::RadioButton("Stability", &SASMode, (int)ESASMode::STABILITY);
+            ImGui::SameLine();
+            ImGui::RadioButton("Target", &SASMode, (int)ESASMode::MANEUVER_TARGET);
+            ImGui::SameLine();
+            ImGui::RadioButton("Prograde", &SASMode, (int)ESASMode::PROGRADE);
+            ImGui::SameLine();
+            ImGui::RadioButton("Retrograde", &SASMode, (int)ESASMode::RETROGRADE);
+            ImGui::RadioButton("Radial out", &SASMode, (int)ESASMode::RADIALOUT);
+            ImGui::SameLine();
+            ImGui::RadioButton("Radial in", &SASMode, (int)ESASMode::RADIALIN);
+            ImGui::SameLine();
+            ImGui::RadioButton("Normal", &SASMode, (int)ESASMode::NORMAL);
+            ImGui::SameLine();
+            ImGui::RadioButton("Anti-normal", &SASMode, (int)ESASMode::ANTINORMAL);
+
+            controlledPlayer->SetSASMode((ESASMode)SASMode);
+
+            ImGui::Checkbox("Draw SAS Target", &FDrawSASTarget);
+            if (bSASActivated && FDrawSASTarget && controlledPlayer->HasSASTarget())
+            {
+                const vec3 nose = (mat4(controlledPlayer->SASTarget()) * vec4(0.f, 1.f, 0.f, 0.f)).xyz();
+                FSASTargetOrigin = RocketPosition;
+                FSASTargetDirection = Normalize(nose);
+                FHasSASTargetDraw = true;
+            }
         }
 
         const float transferRadius = LPlanetToRocket;
@@ -271,7 +289,7 @@ void RocketUIController::VirtualUpdate()
             }
         }
 
-        PhysicsFloatingOriginModule* origin = accessHelpers.GetModule<PhysicsFloatingOriginModule>(rocketManager.UnitId());
+        PhysicsFloatingOriginModule* origin = bControlled ? accessHelpers.GetModule<PhysicsFloatingOriginModule>(controlledPlayer->UnitId()) : nullptr;
         if (origin != nullptr)
         {
             ImGui::SeparatorText("Floating origin");
