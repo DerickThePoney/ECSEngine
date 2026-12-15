@@ -5,7 +5,6 @@
 #include "Application/SceneScenario.h"
 #include "Common/CameraManager.h"
 #include "Common/MemoryTracker.h"
-#include "ImGuiTools/MemoryTrackerWindow.h"
 #include "Common/Resource.h"
 #include "Common/ResourceCache.h"
 #include "Common/ResourceHandle.h"
@@ -13,6 +12,7 @@
 #include "ECSCore/AdjustableDebugParameters.h"
 #include "ECSCore/WorldManager.h"
 #include "ECSGameplay_Common/PhysicsJointSpawner.h"
+#include "ImGuiTools/MemoryTrackerWindow.h"
 #include "OrbitalMousePolicyManager.h"
 #include "Physics/PhysicsAPI.h"
 #include "PlaceManeuverNodeMousePolicy.h"
@@ -25,6 +25,7 @@
 #include "RenderingCore/GLFWDisplayWindowHandler.h"
 #include "RenderingCore/ImguiRenderer.h"
 #include "RenderingCore/MaterialManager.h"
+#include "RocketDetachedPartsManager.h"
 #include "TimeWarpManager.h"
 #include "UICore/RMLUIManager.h"
 
@@ -94,6 +95,8 @@ void OrbitalScenarioUpdater::Initialise()
     FKeplerWarpCaptureSystem.Init();
     FKeplerWarpAdvanceSystem.Init();
 
+    RocketDetachedPartsManager::CreateIFP();
+
     PlanetarySOIManager::CreateIFP();
 
     PhysicsJointSpawner::CreateIFP();
@@ -134,6 +137,8 @@ void OrbitalScenarioUpdater::Destroy()
 
     TimeWarpManager::Destroy();
     PlanetarySOIManager::Destroy();
+
+    RocketDetachedPartsManager::Destroy();
 
     if (PhysicsJointSpawner::HasInstance())
     {
@@ -185,6 +190,8 @@ void OrbitalScenarioUpdater::GameplayUpdate()
     SCOPED_PROFILE_SIMPLE;
 
     AssertRelease(FScenario != nullptr);
+
+    RocketDetachedPartsManager::Instance().OnFrameStart();
 
     TimeWarpManager::Instance().ClampToAltitude();
 
