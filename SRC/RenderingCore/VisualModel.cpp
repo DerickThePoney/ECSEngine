@@ -11,7 +11,7 @@ namespace Rendering
 {
 IMPLEMENT_POOL_ALLOCATED(VisualModel, MemoryCategory::Render);
 
-void VisualModel::Init(const std::string& parMaterialFile, bool parIsMutipass, const std::string& parMeshFile)
+void VisualModel::Init(const std::string& parMaterialFile, bool parIsMutipass, const std::string& parMeshFile, float parMaxRenderDistance)
 {
     FMeshHandle = Rendering::MeshManager::Instance().CreateMesh(parMeshFile);
 
@@ -22,6 +22,8 @@ void VisualModel::Init(const std::string& parMaterialFile, bool parIsMutipass, c
 
     AssertRelease(FMeshHandle.IsValid());
     AssertRelease(FMaterialHandle.IsValid() || FMultiPassMaterialHandle.IsValid());
+
+    FMaxRenderDistance = parMaxRenderDistance;
 }
 
 bool VisualModel::HasMultipassMaterial() const

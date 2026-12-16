@@ -47,7 +47,7 @@ void GFXRepresentation::Initialise(const GFXRepresentationInitialiser& parInit)
     {
         FVisualModel.reset(new VisualModel());
         AssertRelease(FVisualModel != nullptr);
-        FVisualModel->Init(descriptor->MaterialName(), descriptor->IsMultiPassMaterial(), descriptor->MeshFile());
+        FVisualModel->Init(descriptor->MaterialName(), descriptor->IsMultiPassMaterial(), descriptor->MeshFile(), parInit.FMaxRenderDistance);
 
         FSkelettonPose = SkelettonManager::Instance().CreateSkelettonPose_ReturnPose(FId, FVisualModel->GetMeshHandle());
     }
