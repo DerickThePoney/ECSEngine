@@ -26,12 +26,14 @@ namespace Physics
 {
 void PhysicsJointsManager::RemoveBody(RigidBody* Body)
 {
-    foreachitemconst(jointHandle, Body->FJoints)
+    // DestroyJoint erases the handle from both bodies. Copy first so that erase cannot skip a joint.
+    const std::vector<PhysicsJointHandle> joints = Body->FJoints;
+    Body->FJoints.clear();
+
+    foreachitemconst(jointHandle, joints)
     {
         DestroyJoint(jointHandle);
     }
-
-    Body->FJoints.clear();
 }
 
 u16 GetNextJointId(IdGenerator& Generator)
