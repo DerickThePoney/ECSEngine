@@ -49,8 +49,7 @@ void RocketManagerModuleTemplate::VirtualDrawEditor()
     const RocketRecipesMap& recipes = RocketRecipesManager::Instance().GetRecipesMap();
     std::vector<std::string> names;
     names.reserve(recipes.size());
-    foreachitemconst(recipe, recipes)
-        names.push_back(recipe.first);
+    foreachitemconst(recipe, recipes) names.push_back(recipe.first);
     std::sort(names.begin(), names.end());
 
     if (ImGui::BeginCombo("Rocket recipe", FRecipeName.c_str()))
@@ -373,7 +372,7 @@ bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAcce
         const vec3 SeparationVelocity = RootDebrisPart.FSeparationSpeed * SeparationDirection;
         ActivePartsSeparationVelocity += SeparationVelocity;
 
-        ApplyImpulseToAllBodiesInGroup(Rigidbodies, newDebrisGroup, Invert(SeparationVelocity), true);
+        ApplyImpulseToAllBodiesInGroup(Rigidbodies, newDebrisGroup, SeparationVelocity, true);
 
         // Create the new rocket entity and hand off the new group
         RocketDetachedPartHandle Handle = RocketDetachedPartsManager::Instance().PushDetachedParts(std::move(newDebrisGroup));
@@ -383,7 +382,7 @@ bool RocketManagerModule::Stage(const RigidbodyAccessor& Rigidbodies, EngineAcce
         EntityFactory::RequestCreateEntity(Template<RocketManagerModuleTemplate>()->GetTemplate(), parameters);
     }
 
-    ApplyImpulseToAllActiveBodies(Rigidbodies, ActivePartsSeparationVelocity, true);
+    ApplyImpulseToAllActiveBodies(Rigidbodies, Invert(ActivePartsSeparationVelocity), true);
 
     FCurrentStagingGroupIndex++;
 
