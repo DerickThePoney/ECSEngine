@@ -3,6 +3,7 @@
 #include "RocketUIController.h"
 
 #include "Common/CameraManager.h"
+#include "Common/Profiling.h"
 #include "ECSCore/AdjustableDebugParameters.h"
 #include "ECSCore/ScopedModuleAccessor.h"
 #include "ECSCore/WorldIds.h"
@@ -40,8 +41,68 @@ using AccessHelpers = ScopedModuleAccessor<MC<RocketManagerModule, EEntityWorlds
       MC<OrbitalPathFollowerModule, EEntityWorlds::STANDARD>,
       MC<RocketCameraMoverModule, EEntityWorlds::CAMERA>>;
 
+struct ActiveBurnReadout
+{
+    float FThrust = 0.f;
+    float FFuelFlow = 0.f;
+    float FRemainingFuel = 0.f;
+    float FMaxFuel = 0.f;
+};
+
+constexpr float kStandardGravity = 9.80665f;
+
+ActiveBurnReadout ReadActiveBurn(AccessHelpers& helpers, const std::vector<EntityId>& engines)
+{
+    ActiveBurnReadout out;
+    std::vector<EntityId> countedTanks;
+    foreachitemconst(engineId, engines)
+    {
+        if (!engineId.Valid())
+            continue;
+
+        const NozzleEngineModule* engine = helpers.GetModule<NozzleEngineModule>(engineId);
+        if (engine == nullptr || !engine->IsActivated())
+            continue;
+
+        const EntityId& tankId = engine->AssociatedFuelTank();
+        if (!tankId.Valid())
+            continue;
+
+        const FuelTankModule* fuelTank = helpers.GetModule<FuelTankModule>(tankId);
+        if (fuelTank == nullptr)
+            continue;
+
+        bool bCounted = false;
+        foreachitemconst(counted, countedTanks)
+        {
+            if (counted == tankId)
+            {
+                bCounted = true;
+                break;
+            }
+        }
+        if (!bCounted)
+        {
+            countedTanks.push_back(tankId);
+            out.FRemainingFuel += fuelTank->CurrentRemainingFuelMass();
+            out.FMaxFuel += fuelTank->GetMaxFuelMass();
+        }
+
+        if (fuelTank->IsTankEmpty())
+            continue;
+
+        out.FThrust += engine->MaxThrust();
+        const float isp = engine->ISP();
+        if (isp > 1.e-4f)
+            out.FFuelFlow += engine->MaxThrust() / (isp * kStandardGravity);
+    }
+    return out;
+}
+
 void RocketUIController::VirtualUpdate()
 {
+    SCOPED_PROFILE_CLASS(RocketUIController, VirtualUpdate);
+
     UIController::VirtualUpdate();
 
     AccessHelpers accessHelpers;
@@ -138,6 +199,7 @@ void RocketUIController::VirtualUpdate()
         ImGui::Text("Apoapsis : %.3f", (energy < 0) ? apoapsisAltitude : -1.f);
 
         const bool bControlled = controlledPlayer != nullptr && controlledPlayer->ControlledRocket() == rocketManager.UnitId();
+        const ActiveBurnReadout burn = ReadActiveBurn(accessHelpers, phase.FActiveEngines);
 
         if (bControlled)
         {
@@ -155,9 +217,7 @@ void RocketUIController::VirtualUpdate()
                 else
                     ImGui::Text("Time to burn : %.3f s", node.TimeToBurn());
 
-                // TODO PROPERLY
-                const NozzleEngineModule* burnEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngines[0]);
-                const float burnThrust = (burnEngine != nullptr) ? burnEngine->MaxThrust() : 0.f;
+                const float burnThrust = burn.FThrust;
                 const float burnMass = phase.FVessel.FMass;
                 const float deltaV = Length(node.BurnCommand());
                 const float burnDuration = (burnMass > 0.f && burnThrust > 1.e-4f) ? deltaV * burnMass / burnThrust : 0.f;
@@ -192,15 +252,8 @@ void RocketUIController::VirtualUpdate()
             controlledPlayer->SetRocketThrottle(CurrentThrottle);
         }
 
-        // TODO PROPERLY
-        NozzleEngineModule* nozzleEngine = accessHelpers.GetModule<NozzleEngineModule>(phase.FActiveEngines[0]);
-        AssertRelease(nozzleEngine != nullptr);
-
-        // TODO PROPERLY
-        FuelTankModule* fuelTank = accessHelpers.GetModule<FuelTankModule>(nozzleEngine->AssociatedFuelTank());
-        AssertRelease(fuelTank != nullptr);
-        float RemainingFuelMass = fuelTank->CurrentRemainingFuelMass();
-        ImGui::ProgressBar(RemainingFuelMass / fuelTank->GetMaxFuelMass(), vec2(-1.f, 0.f), std::format("Remaining fuel mass {}", RemainingFuelMass).c_str());
+        const float fuelFraction = (burn.FMaxFuel > 1.e-4f) ? burn.FRemainingFuel / burn.FMaxFuel : 0.f;
+        ImGui::ProgressBar(fuelFraction, vec2(-1.f, 0.f), std::format("Remaining fuel mass {}", burn.FRemainingFuel).c_str());
 
         const float Mass = phase.FVessel.FMass;
 
@@ -209,7 +262,13 @@ void RocketUIController::VirtualUpdate()
         const float Weight = Mass * Length(rocketManager.LastTurnGravity());
         const float TWR = (Weight > 1e-4f) ? Thrust / Weight : 0.f;
 
-        const float RemainingDV = nozzleEngine->ISP() * 9.80665 * log(Mass / (Mass - RemainingFuelMass));
+        float RemainingDV = 0.f;
+        const float dryMass = Mass - burn.FRemainingFuel;
+        if (burn.FFuelFlow > 1.e-6f && dryMass > 1.e-4f && Mass > dryMass)
+        {
+            const float exhaustSpeed = burn.FThrust / burn.FFuelFlow;
+            RemainingDV = exhaustSpeed * log(Mass / dryMass);
+        }
         ImGui::Text("Thrust to weight ratio: %.3f", TWR);
         ImGui::Text("Remaining DV: %.3f", RemainingDV);
 
