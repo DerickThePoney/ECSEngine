@@ -258,7 +258,8 @@ void RocketUIController::VirtualUpdate()
         const float Mass = phase.FVessel.FMass;
 
         float Thrust = 0.f;
-        rocketManager.ComputeActiveThrust(accessHelpers.Accessor<NozzleEngineModule>(), Thrust);
+        if (burn.FRemainingFuel > 0.f)
+            rocketManager.ComputeActiveThrust(accessHelpers.Accessor<NozzleEngineModule>(), Thrust);
         const float Weight = Mass * Length(rocketManager.LastTurnGravity());
         const float TWR = (Weight > 1e-4f) ? Thrust / Weight : 0.f;
 

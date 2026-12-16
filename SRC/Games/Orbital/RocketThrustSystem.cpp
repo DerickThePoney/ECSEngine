@@ -85,6 +85,7 @@ void RocketThrustSystem::VirtualUpdate()
         const EntityId EngineId = nozzleEngine.UnitId();
         if (!nozzleEngine.IsActivated())
         {
+            nozzleEngine.SetThrottle(0.f);
             nozzleEngine.SetPropulsionApplied(vec3(0.f));
             continue;
         }
@@ -102,6 +103,7 @@ void RocketThrustSystem::VirtualUpdate()
 
         if (fuelTankBody->IsTankEmpty())
         {
+            nozzleEngine.SetThrottle(0.f);
             nozzleEngine.SetPropulsionApplied(vec3(0.f));
             continue;
         }
