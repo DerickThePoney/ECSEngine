@@ -18,6 +18,10 @@
 #include "NozzleEngineModule.h"
 #include "Physics/PhysicsAPI.h"
 #include "RocketDetachedPartsManager.h"
+#include "RocketRecipesManager.h"
+
+#include <algorithm>
+#include <vector>
 
 CEREAL_REGISTER_TYPE(ECSEngine::RocketManagerModuleTemplate);
 CEREAL_REGISTER_POLYMORPHIC_RELATION(ECSEngine::ModuleTemplate, ECSEngine::RocketManagerModuleTemplate);
@@ -31,11 +35,32 @@ Module* RocketManagerModuleTemplate::CreateInstance(const EntityId& parUnitId, c
     return NewModule<RocketManagerModule>(this, parUnitId, parParameters);
 }
 
+const RocketRecipe& RocketManagerModuleTemplate::Recipe() const
+{
+    AssertRelease(RocketRecipesManager::HasInstance());
+    return RocketRecipesManager::Instance().GetRecipe(FRecipeName);
+}
+
 void RocketManagerModuleTemplate::VirtualDrawEditor()
 {
-    if (ImGui::CollapsingHeader("Rocket recipe"))
+    if (!RocketRecipesManager::HasInstance())
+        return;
+
+    const RocketRecipesMap& recipes = RocketRecipesManager::Instance().GetRecipesMap();
+    std::vector<std::string> names;
+    names.reserve(recipes.size());
+    foreachitemconst(recipe, recipes)
+        names.push_back(recipe.first);
+    std::sort(names.begin(), names.end());
+
+    if (ImGui::BeginCombo("Rocket recipe", FRecipeName.c_str()))
     {
-        FRecipe.DrawInEditor();
+        foreachitemconst(name, names)
+        {
+            if (ImGui::Selectable(name.c_str(), name == FRecipeName))
+                FRecipeName = name;
+        }
+        ImGui::EndCombo();
     }
 }
 
@@ -101,9 +126,17 @@ bool LivePartReaches(const RocketPartGroup& group, i32 startRecipe, i32 targetRe
 
 void RocketManagerModuleTemplate::VirtualPostLoad()
 {
-    FRecipe.FetchEntityTemplates();
+    if (RocketRecipesManager::HasInstance())
+        ValidateRecipe();
+}
 
-    const std::vector<RocketPartRecipe>& parts = FRecipe.FRocketPartRecipes;
+void RocketManagerModuleTemplate::ValidateRecipe() const
+{
+    AssertRelease(!FRecipeName.empty());
+    RocketRecipe& recipe = RocketRecipesManager::Instance().GetRecipeForWriting(FRecipeName);
+    recipe.FetchEntityTemplates();
+
+    const std::vector<RocketPartRecipe>& parts = recipe.FRocketPartRecipes;
     forrange(i, 0, parts.size())
     {
         const RocketPartRecipe& part = parts[i];
@@ -149,7 +182,7 @@ void RocketManagerModuleTemplate::VirtualPostLoad()
     }
 
     std::vector<bool> dropped(parts.size(), false);
-    const std::vector<StagingGroup>& groups = FRecipe.FStagingGroups;
+    const std::vector<StagingGroup>& groups = recipe.FStagingGroups;
     forrange(groupIndex, 0, groups.size())
     {
         const StagingGroup& group = groups[groupIndex];

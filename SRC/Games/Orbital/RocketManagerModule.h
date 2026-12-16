@@ -24,16 +24,17 @@ public:
 
     Module* CreateInstance(const EntityId& parUnitId, const ModuleParameters::ParameterContainer& parParameters) const override;
 
-    SERIALIZE() { PROPERTYFIELD(Recipe, RocketRecipe{ }); }
+    SERIALIZE() { PROPERTYFIELD(RecipeName, std::string()); }
 
-    const RocketRecipe& Recipe() const { return FRecipe; }
+    const RocketRecipe& Recipe() const;
+    void ValidateRecipe() const;
 
 protected:
     void VirtualDrawEditor() override;
     void VirtualPostLoad() override;
 
 private:
-    RocketRecipe FRecipe;
+    std::string FRecipeName;
 };
 
 class RocketManagerModule : public Module

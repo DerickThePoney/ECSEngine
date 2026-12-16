@@ -2,6 +2,8 @@
 
 #include "OrbitalLoader.h"
 
+#include "ECSCore/EntityTemplate.h"
+#include "ECSCore/EntityTemplateManager.h"
 #include "ECSCore/EntityWorld.h"
 #include "ECSCore/WorldIds.h"
 #include "ECSCore/WorldManager.h"
@@ -77,6 +79,18 @@ bool OrbitalLoader::VirtualInitialise()
 
     RocketRecipesManager::CreateIFP();
     RocketRecipesManager::Instance().Initialize();
+
+    EntityTemplateManager& templates = EntityTemplateManager::Instance();
+    const u32 templateCount = templates.GetEntityTemplatesNumber();
+    forrange(i, 0, templateCount)
+    {
+        EntityTemplate* entityTemplate = templates.GetEntityTemplateForWriting(static_cast<u32>(i));
+        if (!entityTemplate->HasModule<RocketManagerModule>())
+            continue;
+
+        const ModuleTemplate* module = entityTemplate->GetModuleTemplate<RocketManagerModule>();
+        static_cast<const RocketManagerModuleTemplate*>(module)->ValidateRecipe();
+    }
 
     return true;
 }
