@@ -7,6 +7,7 @@
 #include "ECSCore/WorldManager.h"
 #include "ECSGameplay_Common/ScenarioFactory.h"
 #include "FuelTankModule.h"
+#include "ImGuiTools/RocketRecipesEditor.h"
 #include "ImGuiTools/TrajectoryDrawEditor.h"
 #include "KeplerWarpModule.h"
 #include "MapModeCameraMoverModule.h"
@@ -14,6 +15,7 @@
 #include "OrbitalPathFollowerModule.h"
 #include "OrbitalScenarioUpdater.h"
 #include "OrbitalTrajectoryDrawEditor.h"
+#include "RocketRecipesEditor.h"
 #include "PlanetAtmosphereModule.h"
 #include "PlanetGravityModule.h"
 #include "PlanetOrbitDrawConfig.h"
@@ -23,6 +25,7 @@
 #include "RocketFlightSampledDataModule.h"
 #include "RocketManagerModule.h"
 #include "RocketPartAeroModule.h"
+#include "RocketRecipesManager.h"
 #include "RocketTrajectoryDrawConfig.h"
 
 CEREAL_REGISTER_TYPE(ECSEngine::OrbitalLoader);
@@ -70,6 +73,10 @@ bool OrbitalLoader::VirtualInitialise()
     RocketTrajectoryDrawConfig::CreateIFP();
     RocketTrajectoryDrawConfig::Instance().Initialize();
     ImGUITools::SetTrajectoryDrawEditorDrawer(&ImGUITools::DrawOrbitalTrajectoryDrawEditor);
+    ImGUITools::SetRocketRecipesEditorDrawer(&ImGUITools::DrawOrbitalRocketRecipesEditor);
+
+    RocketRecipesManager::CreateIFP();
+    RocketRecipesManager::Instance().Initialize();
 
     return true;
 }
@@ -77,6 +84,9 @@ bool OrbitalLoader::VirtualInitialise()
 void OrbitalLoader::VirtualShutdown()
 {
     ILoader::VirtualShutdown();
+
+    RocketRecipesManager::Instance().Shutdown();
+    RocketRecipesManager::Destroy();
 
     ImGUITools::SetTrajectoryDrawEditorDrawer(nullptr);
 

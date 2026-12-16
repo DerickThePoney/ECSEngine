@@ -22,6 +22,7 @@ struct WindowsToShow
     bool showUIStyleEditor = false;
     bool showGameplayRulesEditor = false;
     bool showTrajectoryDrawEditor = false;
+    bool showRocketRecipesEditor = false;
     bool showResourceCache = false;
     bool showScenesManagerEditor = false;
     bool showPhysicsConfigurationEditor = false;

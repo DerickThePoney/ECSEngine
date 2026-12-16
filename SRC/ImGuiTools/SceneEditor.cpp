@@ -27,6 +27,7 @@
 #include "RenderingCore/ProgramsEditor.h"
 #include "RenderingCore/TexturesManager.h"
 #include "ResourceCacheDebug.h"
+#include "RocketRecipesEditor.h"
 #include "SceneManagerEditor.h"
 #include "TrajectoryDrawEditor.h"
 
@@ -96,6 +97,8 @@ void MainMenuBar(WindowsToShow& options, vec2& parOutMenuBarHeight, IOScene& par
                 ImGui::MenuItem("Gameplay rules", NULL, &options.showGameplayRulesEditor);
             if (HasTrajectoryDrawEditor())
                 ImGui::MenuItem("Trajectory drawing", NULL, &options.showTrajectoryDrawEditor);
+            if (HasRocketRecipesEditor())
+                ImGui::MenuItem("Rocket recipes", NULL, &options.showRocketRecipesEditor);
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("Physics"))
@@ -376,6 +379,9 @@ void DrawSceneEditorMainMenu(SceneScenario* parScene, WindowsToShow& parOutWindo
 
     if (parOutWindowsToShow.showTrajectoryDrawEditor && HasTrajectoryDrawEditor())
         DrawTrajectoryDrawEditor(&parOutWindowsToShow.showTrajectoryDrawEditor, menuBarHeight.y);
+
+    if (parOutWindowsToShow.showRocketRecipesEditor && HasRocketRecipesEditor())
+        DrawRocketRecipesEditor(&parOutWindowsToShow.showRocketRecipesEditor, menuBarHeight.y);
 
     if (parOutWindowsToShow.showResourceCache)
         DrawResourceCacheDebug(&parOutWindowsToShow.showResourceCache);
