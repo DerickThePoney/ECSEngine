@@ -188,6 +188,28 @@ void RocketFlightSampleDataSystem::CapturePreForceOrbit()
     {
         RocketFlightSampledDataModule* sample = SampleModule(samples, rocket);
         FillOrbit(sample->PreForce(), rocket, rigidbodies, bodySamples, gravities, atmospheres);
+
+        // A rocket placed in the scene has no world velocity. The planet is already moving, so match it once
+        // before drag, or the crosswind torques the stack.
+        if (!rocket.HasMatchedSpawnVelocity() && sample->PreForce().FbParentPoseValid)
+        {
+            const vec3 parentVelocity = sample->PreForce().FParentVelocity;
+            bool matched = true;
+            for (u32 partIndex = 0; partIndex < rocket.ActivePartsSize(); ++partIndex)
+            {
+                const RigidbodyModule* partBody = rigidbodies[rocket.ActivePartId(partIndex)];
+                if (partBody == nullptr || !Physics::SetBodyVelocity(partBody->BodyHandle(), parentVelocity))
+                {
+                    matched = false;
+                    break;
+                }
+            }
+            if (matched)
+            {
+                sample->PreForce().FVessel.FVelocity = parentVelocity;
+                rocket.MarkSpawnVelocityMatched();
+            }
+        }
     }
 
     UnlockControllers();

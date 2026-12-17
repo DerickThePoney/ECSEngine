@@ -247,6 +247,7 @@ void RocketManagerModule::VirtualInit(const EntityId& parUnitId, const ModulePar
     else
     {
         FActive = RocketDetachedPartsManager::Instance().RetrieveDetachedParts(DetachedPartHandle);
+        FbSpawnVelocityMatched = true;
     }
 }
 

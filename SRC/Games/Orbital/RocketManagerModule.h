@@ -74,6 +74,9 @@ public:
     bool EngineFiring() const { return FbEngineFiring; }
     void SetEngineFiring(bool bValue) { FbEngineFiring = bValue; }
 
+    bool HasMatchedSpawnVelocity() const { return FbSpawnVelocityMatched; }
+    void MarkSpawnVelocityMatched() { FbSpawnVelocityMatched = true; }
+
     template<typename RigidbodyAccessor>
     void SetPositionAndVelocityForAllPartsUsingOffsets(const RigidbodyAccessor& Rigidbodies,
           const vec3& CoMPosition,
@@ -134,6 +137,7 @@ private:
 
     bool FbCoastEnergyHeld = false;
     bool FbEngineFiring = false;
+    bool FbSpawnVelocityMatched = false;
 };
 
 } // namespace ECSEngine
