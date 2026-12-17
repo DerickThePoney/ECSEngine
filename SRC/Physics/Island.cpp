@@ -6,6 +6,7 @@
 #include "ContactSolver.h"
 #include "ContactState.h"
 #include "IJointBatch.h"
+#include "JointBatchHelpers.h"
 #include "JointBatchRegistry.h"
 #include "PhysicsEngine.h"
 #include "PhysicsEngineConfiguration.h"
@@ -21,6 +22,7 @@ void Island::Reserve(u32 BodyCount, u32 ContactCount)
 {
     FBodies.reserve(BodyCount);
     FVelocities.reserve(BodyCount);
+    FPositions.reserve(BodyCount);
     FContacts.reserve(ContactCount);
     FContactStates.reserve(ContactCount);
 }
@@ -29,6 +31,7 @@ void Island::Reset()
 {
     FBodies.clear();
     FVelocities.clear();
+    FPositions.clear();
     FContacts.clear();
     FContactStates.clear();
 
@@ -45,6 +48,7 @@ void Island::Add(RigidBody* BodyToAdd)
     BodyToAdd->FIslandIndex = FBodies.size();
     FBodies.push_back(BodyToAdd);
     FVelocities.emplace_back(VelocityState{ BodyToAdd->FVelocity, BodyToAdd->FRotationVelocity });
+    FPositions.push_back(BodyToAdd->FPosition);
 }
 
 void Island::Add(Contact* ContactToAdd)
@@ -83,7 +87,7 @@ void Island::Initialise()
         CS.Normal = C->FContactNormal;
         CS.TangentVectors[0] = C->FContactTangents[0];
         CS.TangentVectors[1] = C->FContactTangents[1];
-        i32 MaxContactsToWrite = Min(C->FManifold.FContactPoints.size(), 8);
+        i32 MaxContactsToWrite = Min(C->FManifold.FContactPoints.size(), (std::size_t)8);
         CS.NumberOfContacts = MaxContactsToWrite;
 
         forrange(i, 0, MaxContactsToWrite)
@@ -155,7 +159,7 @@ void Island::Solve(float parDeltaTime)
             for (u8 b = 0; b < (u8)EJointType::LENGTH; ++b)
             {
                 if (Batches[b])
-                    Batches[b]->Solve(this);
+                    Batches[b]->SolveVelocity(this);
             }
 
             CSolver.Solve();
@@ -202,18 +206,42 @@ void Island::Solve(float parDeltaTime)
         {
             const vec3 displacement = body->FVelocity * parDeltaTime;
             body->FCenterOfMassWorld += displacement;
-            body->FOrientation = AddVectorToQuaternion(body->FOrientation, body->FRotationVelocity * parDeltaTime);
-            vec3 oldPosition = body->FPosition;
+            body->FOrientation = Normalize(AddVectorToQuaternion(body->FOrientation, body->FRotationVelocity * parDeltaTime));
             body->FPosition = body->FCenterOfMassWorld - (mat4(body->FOrientation) * vec4::MakeHomogeneousPositionVec4(body->FCenterOfMassLocal)).xyz();
             body->FSleepingTimer = 0.f;
             MinSleepTimer = 0.f;
-            Engine.AddMovedBody(body, body->FPosition - oldPosition);
         }
         else
         {
             body->FSleepingTimer += parDeltaTime;
             MinSleepTimer = Min(body->FSleepingTimer, MinSleepTimer);
         }
+    }
+
+    {
+        IJointBatch* const* Batches = JointBatchRegistry::Instance().GetBatches();
+        for (int iteration = 0; iteration < JOINT_POSITION_ITERATIONS; ++iteration)
+        {
+            bool any = false;
+            for (u8 b = 0; b < (u8)EJointType::LENGTH; ++b)
+            {
+                if (Batches[b])
+                    any = Batches[b]->SolvePosition(this) || any;
+            }
+            if (!any)
+                break;
+        }
+    }
+
+    forrange(i, 0, FBodies.size())
+    {
+        RigidBody* body = FBodies[i];
+        if (body == nullptr || body->FMoveabilityType == EPhysicsMoveability::STATIC)
+            continue;
+
+        const vec3 delta = body->FPosition - FPositions[i];
+        if (LengthSq(delta) > 0.f)
+            Engine.AddMovedBody(body, delta);
     }
 
     if (MinSleepTimer > 0.5f)

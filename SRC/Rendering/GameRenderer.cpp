@@ -5,18 +5,19 @@
 #include "Common/CameraManager.h"
 #include "Common/Frustum.h"
 #include "Common/IFeedbackDrawer.h"
-#include "RenderingCore/FeedbackDrawerRegistry.h"
 #include "GFXPickingRenderer.h"
 #include "OutlineRenderer.h"
 #include "RenderingCore/BGFXRenderingBackend.h"
 #include "RenderingCore/Carrier.h"
 #include "RenderingCore/DrawCommands.h"
+#include "RenderingCore/FeedbackDrawerRegistry.h"
 #include "RenderingCore/FeedbackParameters.h"
 #include "RenderingCore/Framebuffer.h"
 #include "RenderingCore/GFXRepresentation.h"
 #include "RenderingCore/GFXRepresentationManager.h"
 #include "RenderingCore/GFXSelectable.h"
 #include "RenderingCore/GLFWDisplayWindowHandler.h"
+#include "RenderingCore/LightManager.h"
 #include "RenderingCore/MaterialManager.h"
 #include "RenderingCore/MeshCuller.h"
 #include "RenderingCore/RenderPass.h"
@@ -152,6 +153,10 @@ void GameRenderer::Render()
 
     {
         SCOPED_PROFILE(GameRenderer_Render_GeometryPassAndSelection);
+
+        // Setup lights
+        LightManager::UpdateLights();
+
         // Geometry pass and selection
         FGeometryCommandBuffer->SetViewTranform(view, proj);
         FPickingRenderer->BeginSelectionPass(FGameplayCameraId);
@@ -167,6 +172,9 @@ void GameRenderer::Render()
 
             const VisualModel* visuals = gfxRep.second->GetVisualModel();
             if (visuals == nullptr || !visuals->Visible())
+                continue;
+
+            if (Rendering::DistanceCulling::ShouldDistanceCull(c->GetViewWorldMatrix().Column(3).xyz(), carrier->Position(), visuals->MaxRenderDistance()))
                 continue;
 
             if (Rendering::MeshFrustumCulling::CullMesh(visuals->GetMeshHandle(), carrier->LocalToWorld(), frustum))

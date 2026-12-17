@@ -12,7 +12,7 @@ namespace ECSEngine
 namespace Physics
 {
 
-IMPLEMENT_POOL_ALLOCATED(DistanceJointState);
+IMPLEMENT_POOL_ALLOCATED(DistanceJointState, MemoryCategory::Physics);
 
 void DistanceJointBatch::Initialize(Island* /*island*/)
 {
@@ -38,6 +38,8 @@ void DistanceJointBatch::Initialize(Island* /*island*/)
     }
 }
 
+// One axis, along the line between the anchors. C is the current length minus the rest length.
+// There is no position pass: distance keeps the empty SolvePosition on the batch base.
 void DistanceJointBatch::PreSolve(Island* island, float dt)
 {
     PhysicsEngine& Engine = PhysicsEngine::Instance();
@@ -52,6 +54,7 @@ void DistanceJointBatch::PreSolve(Island* island, float dt)
         S.xB = (bodyB->GetTransform() * vec4::MakeHomogeneousPositionVec4(J->FConfig.FCommon.FAnchorBLocal)).xyz();
         S.rA = S.xA - bodyA->FCenterOfMassWorld;
         S.rB = S.xB - bodyB->FCenterOfMassWorld;
+        // n is the constraint direction. When the anchors coincide it falls back to +X so K stays defined.
         S.d = S.xB - S.xA;
         const float dl = Length(S.d);
         S.C = dl - J->FConfig.FLength;
@@ -63,6 +66,7 @@ void DistanceJointBatch::PreSolve(Island* island, float dt)
         S.M_eff = (abs(K_n) < 1e-3f) ? 0.f : 1.f / K_n;
         S.bias = (abs(S.C) < JOINT_LINEAR_SLOP) ? 0.f : (JOINT_BAUMGARTE / dt) * S.C;
 
+        // Warm start along the current axis. The stored impulse is a scalar; the direction is rebuilt every step.
         const vec3 P = S.Impulse * S.n;
         vec3& vA = island->FVelocities[S.IndexA].FLinearVelocity;
         vec3& wA = island->FVelocities[S.IndexA].FRotationVelocity;
@@ -75,7 +79,7 @@ void DistanceJointBatch::PreSolve(Island* island, float dt)
     }
 }
 
-void DistanceJointBatch::Solve(Island* island)
+void DistanceJointBatch::SolveVelocity(Island* island)
 {
     foreachitem(S, FStates)
     {
@@ -84,6 +88,8 @@ void DistanceJointBatch::Solve(Island* island)
         vec3& vB = island->FVelocities[S.IndexB].FLinearVelocity;
         vec3& wB = island->FVelocities[S.IndexB].FRotationVelocity;
 
+        // Speed at which the two anchors are separating along n. A positive C (too long) makes the bias positive,
+        // so the impulse pulls them back together.
         const vec3 v_rel = (vB + Cross(wB, S.rB)) - (vA + Cross(wA, S.rA));
         const float Jv = Dot(S.n, v_rel);
         const float DI = -S.M_eff * (Jv + S.bias);

@@ -10,6 +10,7 @@ struct MainOptions
     bool NoDatapack = false;
     bool AssetsDirectoryOverridden = false;
     bool SharedAssetsDirectoryOverridden = false;
+    bool ForceShaderCompilation = false;
 #endif
 };
 extern MainOptions Options;

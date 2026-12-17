@@ -32,7 +32,7 @@ std::string GetName(ECollisionShape shapeType)
     return "GetName ECOLLISIONSHAPE ERROR";
 }
 
-IMPLEMENT_POOL_ALLOCATED(CollisionShape);
+IMPLEMENT_POOL_ALLOCATED(CollisionShape, MemoryCategory::Physics);
 
 CollisionShape CollisionShape::MakeSphere(vec3 Center, float Radius)
 {

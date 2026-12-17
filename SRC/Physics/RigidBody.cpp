@@ -6,7 +6,7 @@ namespace ECSEngine
 {
 namespace Physics
 {
-IMPLEMENT_POOL_ALLOCATED(RigidBody);
+IMPLEMENT_POOL_ALLOCATED(RigidBody, MemoryCategory::Physics);
 
 void RigidBody::AddForce(const vec3& Force, bool bTreatAsAcceleration)
 {

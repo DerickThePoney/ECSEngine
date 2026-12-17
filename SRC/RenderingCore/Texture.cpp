@@ -14,7 +14,7 @@ namespace Rendering
 //----------------------------------------------------------------
 //          Texture
 //----------------------------------------------------------------
-IMPLEMENT_POOL_ALLOCATED(Texture);
+IMPLEMENT_POOL_ALLOCATED(Texture, MemoryCategory::Render);
 
 Texture::Texture(const TextureDescriptor* parTextureDescriptor, const std::string& parTextureName)
     : RefCountedObject()

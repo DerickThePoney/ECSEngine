@@ -24,7 +24,7 @@ namespace ECSEngine
 {
 namespace Physics
 {
-IMPLEMENT_POOL_ALLOCATED(AABBNode);
+IMPLEMENT_POOL_ALLOCATED(AABBNode, MemoryCategory::Physics);
 
 AABBTree::~AABBTree()
 {
@@ -233,6 +233,15 @@ AABB3f AABBTree::GetFatAABB3f(const PhysicsBodyHandle& parHandle) const
     AssertRelease(Node != nullptr);
     AssertRelease(Node->FbIsLeaf);
     return Node->FAABB;
+}
+
+void AABBTree::TranslateTree(const vec3& Delta)
+{
+    foreachitem(node, FNodes)
+    {
+        node->FAABB.SetMax(node->FAABB.Max() + Delta);
+        node->FAABB.SetMin(node->FAABB.Min() + Delta);
+    }
 }
 
 #ifdef PERFORM_SECURITY_CHECKS

@@ -58,6 +58,7 @@ void ApparenceModuleTemplate::VirtualDrawEditor()
         ImGui::EndCombo();
     }
 
+    EDITOR_PROPERTY_SIMPLE("Max Render Distance", FMaxRenderDistance);
     EDITOR_PROPERTY_BOOL("Is selectable", FIsSelectable);
 }
 
@@ -121,6 +122,7 @@ void ApparenceModule::InitGFXProxy(const vec3& parPosition, const quat& parOrien
     AssertRelease(!Template<ApparenceModuleTemplate>()->GFXRepresentationDescriptorName().empty());
     init.FRepresentationDescriptor = Template<ApparenceModuleTemplate>()->GFXRepresentationDescriptorName();
     init.HasVisuals = true;
+    init.FMaxRenderDistance = Template<ApparenceModuleTemplate>()->MaxRenderDistance();
     if (Template<ApparenceModuleTemplate>()->IsSelectable())
     {
         init.FIsSelectable = { true, true };

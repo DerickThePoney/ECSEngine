@@ -12,7 +12,7 @@ namespace ECSEngine
 namespace Physics
 {
 
-IMPLEMENT_POOL_ALLOCATED(HingeJointState);
+IMPLEMENT_POOL_ALLOCATED(HingeJointState, MemoryCategory::Physics);
 
 void HingeJointBatch::Initialize(Island* /*island*/)
 {
@@ -44,6 +44,8 @@ void HingeJointBatch::Initialize(Island* /*island*/)
     }
 }
 
+// Velocity prepare. A hinge shares the ball joint's anchor lock, then adds two swing axes so the pins
+// stay aligned. Spin about the pin is free: the motor drives it, and the limits only push back once theta leaves the range.
 void HingeJointBatch::PreSolve(Island* island, float dt)
 {
     PhysicsEngine& Engine = PhysicsEngine::Instance();
@@ -72,6 +74,7 @@ void HingeJointBatch::PreSolve(Island* island, float dt)
         ComputeJointConstraintForI(S.M_eff.y, S.bias.y, vec3(0, 1, 0), S.C.y, S.MA, S.MB, S.IA, S.IB, S.rA, S.rB, dt);
         ComputeJointConstraintForI(S.M_eff.z, S.bias.z, vec3(0, 0, 1), S.C.z, S.MA, S.MB, S.IA, S.IB, S.rA, S.rB, dt);
 
+        // Warm start the anchor impulse before the iterations.
         {
             const vec3 P = S.PointImpulse;
             vA -= P * S.MA;
@@ -80,6 +83,8 @@ void HingeJointBatch::PreSolve(Island* island, float dt)
             wB += S.IB * Cross(S.rB, P);
         }
 
+        // Swing. t1, t2 span the plane perpendicular to aA. axisC is how far aB sticks out of the pin direction.
+        // u = aB × t is the torque that swings that component back. Neither axis is aA.
         S.aA = Normalize((TA * vec4::MakeHomogeneousDirectionVec4(J->FAxisALocal)).xyz());
         S.aB = Normalize((TB * vec4::MakeHomogeneousDirectionVec4(J->FAxisBLocal)).xyz());
         JointComputeBasis(S.aA, S.t1, S.t2);
@@ -102,6 +107,8 @@ void HingeJointBatch::PreSolve(Island* island, float dt)
             wB += S.IB * tau;
         }
 
+        // theta is the spin about aA, unwrapped against last frame so it does not jump by 2pi.
+        // PrevAngle is only that reference. The position pass reads it and does not write it.
         const bool needTheta = J->FConfig.FEnableLimit || (J->FEnableMotor && J->FUseTargetAngle);
         if (needTheta)
         {
@@ -115,6 +122,9 @@ void HingeJointBatch::PreSolve(Island* island, float dt)
         S.LimitState = EHingeLimitState::Inactive;
         S.limitM_eff = 0.f;
         S.limitBias = 0.f;
+        // The stop is inactive inside [lower, upper], plus the angular slop.
+        // Its impulse is clamped to >= 0. At the upper stop the axis flips to -aA, so a positive impulse
+        // still rotates theta back down. JointLimitBias is negative on both sides, which is what produces that positive impulse at rest.
         if (J->FConfig.FEnableLimit)
         {
             float C = 0.f;
@@ -137,7 +147,7 @@ void HingeJointBatch::PreSolve(Island* island, float dt)
             {
                 const float K = Dot(S.aA, S.IA * S.aA) + Dot(S.aA, S.IB * S.aA);
                 S.limitM_eff = (fabsf(K) < 1e-3f) ? 0.f : 1.f / K;
-                S.limitBias = 0.1f * (JOINT_BAUMGARTE / dt) * C;
+                S.limitBias = JointLimitBias(C, dt);
                 const vec3 axis = (S.LimitState == EHingeLimitState::AtLower) ? S.aA : Invert(S.aA);
                 const vec3 tau = axis * S.LimitImpulse;
                 wA -= S.IA * tau;
@@ -148,6 +158,8 @@ void HingeJointBatch::PreSolve(Island* island, float dt)
         S.motorM_eff = 0.f;
         S.motorSpeed = 0.f;
         S.maxMotorImpulse = 0.f;
+        // Motor about aA. A target angle becomes a speed (stiffness * angle error).
+        // It is off when the limits are clamped together, and it will not command a speed that pushes further through an active stop.
         const bool limitLocked = J->FConfig.FEnableLimit && (J->FConfig.FUpperAngle - J->FConfig.FLowerAngle) <= JOINT_ANGULAR_SLOP;
         if (J->FEnableMotor && !limitLocked)
         {
@@ -175,7 +187,7 @@ void HingeJointBatch::PreSolve(Island* island, float dt)
     }
 }
 
-void HingeJointBatch::Solve(Island* island)
+void HingeJointBatch::SolveVelocity(Island* island)
 {
     foreachitem(S, FStates)
     {
@@ -196,6 +208,7 @@ void HingeJointBatch::Solve(Island* island)
             wB += S.IB * Cross(S.rB, P);
         }
 
+        // Swing axes. Inside the slop the bias is already zero, so this only removes relative swing speed.
         for (int k = 0; k < 2; ++k)
         {
             const vec3& u = (k == 0) ? S.u1 : S.u2;
@@ -235,6 +248,46 @@ void HingeJointBatch::Solve(Island* island)
     }
 }
 
+// Anchors, then the two swing axes, then the stop when limits are enabled.
+// The motor is not projected: that is what deploys the leg, and spin inside the range stays free.
+// S.PrevAngle is the unwrap reference from PreSolve.
+bool HingeJointBatch::SolvePosition(Island* /*island*/)
+{
+    bool any = false;
+    PhysicsEngine& Engine = PhysicsEngine::Instance();
+    foreachitem(S, FStates)
+    {
+        HingeJoint* J = S.Joint;
+        RigidBody* bodyA = Engine.GetRigidBody(J->FBodyA);
+        RigidBody* bodyB = Engine.GetRigidBody(J->FBodyB);
+        AssertRelease(bodyA && bodyB);
+
+        JointPositionBody A;
+        JointPositionBody B;
+        JointLoadPositionBody(A, bodyA->FCenterOfMassWorld, bodyA->FOrientation, bodyA->FInvMass, bodyA->FInverseInertiaTensor);
+        JointLoadPositionBody(B, bodyB->FCenterOfMassWorld, bodyB->FOrientation, bodyB->FInvMass, bodyB->FInverseInertiaTensor);
+
+        const vec3 rA = JointRotate(A.orientation, J->FConfig.FCommon.FAnchorALocal - bodyA->FCenterOfMassLocal);
+        const vec3 rB = JointRotate(B.orientation, J->FConfig.FCommon.FAnchorBLocal - bodyB->FCenterOfMassLocal);
+        const vec3 separation = (B.center + rB) - (A.center + rA);
+
+        bool moved = ApplyJointPointSeparation(A, B, rA, rB, separation);
+        moved = ApplyHingeSwingPosition(A, B, J->FAxisALocal, J->FAxisBLocal) || moved;
+        if (J->FConfig.FEnableLimit)
+        {
+            moved = ApplyHingeStopPosition(A, B, J->FAxisALocal, J->FRefALocal, J->FRefBLocal, J->FReferenceAngle, J->FConfig.FLowerAngle, J->FConfig.FUpperAngle, S.PrevAngle) || moved;
+        }
+        if (!moved)
+            continue;
+
+        any = true;
+        JointStorePositionBody(bodyA->FPosition, bodyA->FCenterOfMassWorld, bodyA->FOrientation, bodyA->FCenterOfMassLocal, A);
+        JointStorePositionBody(bodyB->FPosition, bodyB->FCenterOfMassWorld, bodyB->FOrientation, bodyB->FCenterOfMassLocal, B);
+    }
+    return any;
+}
+
+// Velocity warm start, plus the unwrap reference. Position corrections are not stored as impulses.
 void HingeJointBatch::Shutdown()
 {
     foreachitem(S, FStates)

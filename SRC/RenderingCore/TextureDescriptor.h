@@ -37,7 +37,7 @@ void ConvertToSamplerFlagsList(const u64 parFlags, std::vector<std::string>& par
 //----------------------------------------------------------------
 class TextureDescriptor : public RefCountedObject
 {
-    DECLARE_POOL_ALLOCATED(TextureDescriptor);
+    DECLARE_POOL_ALLOCATED(TextureDescriptor, MemoryCategory::Render);
 
 public:
     TextureDescriptor();

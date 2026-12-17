@@ -27,7 +27,7 @@ private:
 private:
     struct InternalFileHandle
     {
-        DECLARE_POOL_ALLOCATED(InternalFileHandle);
+        DECLARE_POOL_ALLOCATED(InternalFileHandle, MemoryCategory::UI);
 
     public:
         std::shared_ptr<ResourceHandle> FFileHandle = nullptr;

@@ -7,7 +7,7 @@
 
 namespace ECSEngine
 {
-IMPLEMENT_POOL_ALLOCATED(GameplayFeedbackDrawer);
+IMPLEMENT_POOL_ALLOCATED(GameplayFeedbackDrawer, MemoryCategory::Render);
 
 void GameplayFeedbackDrawer::Initialise()
 {

@@ -248,6 +248,12 @@ void MaterialManagerSingleton::Shutdown()
     }
     FMaterialInstances.clear();
 
+    foreachitem(materialInstance, FMultiPassMaterialInstances)
+    {
+        delete materialInstance.second;
+    }
+    FMultiPassMaterialInstances.clear();
+
     foreachitem(program, FMultiPassPrograms)
     {
         delete program;

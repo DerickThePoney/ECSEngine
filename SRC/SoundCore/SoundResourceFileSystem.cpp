@@ -35,8 +35,23 @@ bool InitializeCache()
 
 void DestroyCache()
 {
-    GlobalResourceCache::Destroy();
+    SoundResourceCache::Destroy();
 }
 
 } // namespace SoundResources
+
+SoundResourceCache::SoundResourceCache()
+    : Singleton<SoundResourceCache>()
+    , FCache(nullptr)
+{
+}
+SoundResourceCache::~SoundResourceCache()
+{
+    if (FCache != nullptr)
+    {
+        delete FCache;
+        FCache = nullptr;
+    }
+}
+// namespace SoundResources
 } // namespace ECSEngine

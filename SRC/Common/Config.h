@@ -20,4 +20,10 @@
 #define COMPILE_FINAL
 #endif
 
+// #define DISABLE_MEMORY_TRACKING // uncomment line to disable memory tracking
+#if !defined(FINAL) && !defined(DISABLE_MEMORY_TRACKING)
+#define ENABLE_MEMORY_TRACKING
+
+#endif
+
 #define FORCEINLINE inline __forceinline

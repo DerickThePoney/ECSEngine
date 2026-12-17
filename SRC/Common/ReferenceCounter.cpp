@@ -4,7 +4,7 @@
 
 namespace ECSEngine
 {
-IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(ReferenceCounter, ReferenceCounterPoolSize);
+IMPLEMENT_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(ReferenceCounter, ReferenceCounterPoolSize, MemoryCategory::Uncategorised);
 ReferenceCounter::ReferenceCounter()
 {
 }

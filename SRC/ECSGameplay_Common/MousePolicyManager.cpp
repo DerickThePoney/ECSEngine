@@ -1,30 +1,42 @@
-﻿#include "stdafx.h"
+#include "stdafx.h"
 
 #include "MousePolicyManager.h"
-
-#include "ECSGameplay_Common/DefaultMousePolicy.h"
-#include "PlaceBuildingMousePolicy.h"
 
 namespace ECSEngine
 {
 
 void MousePolicyManager::Initialise()
 {
-    // place building mouse policy
-    FOrderedMousePolicies.push_back(std::unique_ptr<IMousePolicy>(new PlaceBuildingMousePolicy()));
-    FPolicyToIndex[FOrderedMousePolicies.back()->MousePolicyType()] = (u32)FOrderedMousePolicies.size() - 1u;
-    PlaceBuildingMousePolicy* placeBuildingPolicy = GetMousePolicy<PlaceBuildingMousePolicy>(FOrderedMousePolicies.back()->MousePolicyType());
+#ifdef ENABLE_SECURITY_CHECKS
+    FVirtualInitialiseCalled = false;
+#endif
+    VirtualInitialise();
+#ifdef ENABLE_SECURITY_CHECKS
+    AlwaysCheckedAssert(FVirtualInitialiseCalled);
+#endif
+}
 
-    // Default mouse policy
-    FOrderedMousePolicies.push_back(std::unique_ptr<IMousePolicy>(new DefaultMousePolicy()));
-    FPolicyToIndex[FOrderedMousePolicies.back()->MousePolicyType()] = (u32)FOrderedMousePolicies.size() - 1u;
-    // The default mouse policy is always activated
-    FOrderedMousePolicies.back()->Activate();
+void MousePolicyManager::VirtualInitialise()
+{
+#ifdef ENABLE_SECURITY_CHECKS
+    FVirtualInitialiseCalled = true;
+#endif
+}
+
+IMousePolicy* MousePolicyManager::AddMousePolicy(std::unique_ptr<IMousePolicy> parPolicy)
+{
+    AssertRelease(parPolicy != nullptr);
+    const MousePolicyType::Type type = parPolicy->MousePolicyType();
+    AlwaysCheckedAssert(FPolicyToIndex.find(type) == FPolicyToIndex.end());
+    FOrderedMousePolicies.push_back(std::move(parPolicy));
+    FPolicyToIndex[type] = (u32)FOrderedMousePolicies.size() - 1u;
+    return FOrderedMousePolicies.back().get();
 }
 
 void MousePolicyManager::Shutdown()
 {
     FOrderedMousePolicies.clear();
+    FPolicyToIndex.clear();
 }
 
 void MousePolicyManager::Update()

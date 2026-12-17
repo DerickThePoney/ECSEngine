@@ -29,10 +29,16 @@ quat Quaternionf::operator*(const quat& parA) const
 
 void Quaternionf::operator*=(const quat& parA)
 {
-    w = w * parA.w - x * parA.x - y * parA.y - z * parA.z;
-    x = w * parA.x + x * parA.w + y * parA.z - z * parA.y;
-    y = w * parA.y + y * parA.w + z * parA.x - x * parA.z;
-    z = w * parA.z + z * parA.w + x * parA.y - y * parA.x;
+    // operator* computes into locals. Writing w first made x, y, and z use the new w,
+    // so every orientation step (AddVectorToQuaternion) integrated the wrong rotation.
+    const float nw = w * parA.w - x * parA.x - y * parA.y - z * parA.z;
+    const float nx = w * parA.x + x * parA.w + y * parA.z - z * parA.y;
+    const float ny = w * parA.y + y * parA.w + z * parA.x - x * parA.z;
+    const float nz = w * parA.z + z * parA.w + x * parA.y - y * parA.x;
+    w = nw;
+    x = nx;
+    y = ny;
+    z = nz;
 }
 
 void Quaternionf::operator*=(const float parA)

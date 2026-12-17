@@ -99,7 +99,7 @@ class AdjustableDebugParametersManager;
 //----------------------------------------------------------------
 class UnsignedAdjustableDebug : public IAdjustableDebugParameter
 {
-    DECLARE_POOL_ALLOCATED(UnsignedAdjustableDebug);
+    DECLARE_POOL_ALLOCATED(UnsignedAdjustableDebug, MemoryCategory::ECS);
 
 public:
     UnsignedAdjustableDebug(const char* parName, u32 parDefaultValue, u32 parMinValue, u32 parMaxValue)
@@ -120,14 +120,14 @@ private:
     u32 FMin = 0;
     u32 FMax = 0;
 };
-IMPLEMENT_POOL_ALLOCATED(UnsignedAdjustableDebug);
+IMPLEMENT_POOL_ALLOCATED(UnsignedAdjustableDebug, MemoryCategory::ECS);
 
 //----------------------------------------------------------------
 //          BooleanAdjustableDebug
 //----------------------------------------------------------------
 class BooleanAdjustableDebug : public IAdjustableDebugParameter
 {
-    DECLARE_POOL_ALLOCATED(BooleanAdjustableDebug);
+    DECLARE_POOL_ALLOCATED(BooleanAdjustableDebug, MemoryCategory::ECS);
 
 public:
     BooleanAdjustableDebug(const char* parName, bool parDefaultValue)
@@ -145,14 +145,14 @@ private:
     bool FValue;
 };
 
-IMPLEMENT_POOL_ALLOCATED(BooleanAdjustableDebug);
+IMPLEMENT_POOL_ALLOCATED(BooleanAdjustableDebug, MemoryCategory::ECS);
 
 //----------------------------------------------------------------
 //          FloatAdjustableDebug
 //----------------------------------------------------------------
 class FloatAdjustableDebug : public IAdjustableDebugParameter
 {
-    DECLARE_POOL_ALLOCATED(FloatAdjustableDebug);
+    DECLARE_POOL_ALLOCATED(FloatAdjustableDebug, MemoryCategory::ECS);
 
 public:
     FloatAdjustableDebug(const char* parName, float parDefaultValue, float parMinValue, float parMaxValue)
@@ -174,14 +174,14 @@ private:
     float FMax;
 };
 
-IMPLEMENT_POOL_ALLOCATED(FloatAdjustableDebug);
+IMPLEMENT_POOL_ALLOCATED(FloatAdjustableDebug, MemoryCategory::ECS);
 
 //----------------------------------------------------------------
 //          DoubleAdjustableDebug
 //----------------------------------------------------------------
 class DoubleAdjustableDebug : public IAdjustableDebugParameter
 {
-    DECLARE_POOL_ALLOCATED(DoubleAdjustableDebug);
+    DECLARE_POOL_ALLOCATED(DoubleAdjustableDebug, MemoryCategory::ECS);
 
 public:
     DoubleAdjustableDebug(const char* parName, double parDefaultValue, double parMinValue, double parMaxValue)
@@ -207,14 +207,14 @@ private:
     double FMax;
 };
 
-IMPLEMENT_POOL_ALLOCATED(DoubleAdjustableDebug);
+IMPLEMENT_POOL_ALLOCATED(DoubleAdjustableDebug, MemoryCategory::ECS);
 
 //----------------------------------------------------------------
 //          DoubleAdjustableDebug
 //----------------------------------------------------------------
 class ChoiceAdjustableDebug : public IAdjustableDebugParameter
 {
-    DECLARE_POOL_ALLOCATED(ChoiceAdjustableDebug);
+    DECLARE_POOL_ALLOCATED(ChoiceAdjustableDebug, MemoryCategory::ECS);
 
 public:
     ChoiceAdjustableDebug(const char* parName, const u32 parDefaultValue, const char* parChoices)
@@ -250,7 +250,7 @@ private:
     const char* FChoices;
 };
 
-IMPLEMENT_POOL_ALLOCATED(ChoiceAdjustableDebug);
+IMPLEMENT_POOL_ALLOCATED(ChoiceAdjustableDebug, MemoryCategory::ECS);
 
 //----------------------------------------------------------------
 //          AdjustableGraph IBaseNode
@@ -282,7 +282,7 @@ public:
 //----------------------------------------------------------------
 struct FamilyNode : public IBaseNode
 {
-    DECLARE_POOL_ALLOCATED(FamilyNode);
+    DECLARE_POOL_ALLOCATED(FamilyNode, MemoryCategory::ECS);
 
 public:
     ~FamilyNode();
@@ -307,7 +307,7 @@ FamilyNode::~FamilyNode()
 
 struct ParameterNode : public IBaseNode
 {
-    DECLARE_POOL_ALLOCATED(ParameterNode);
+    DECLARE_POOL_ALLOCATED(ParameterNode, MemoryCategory::ECS);
 
 public:
     ~ParameterNode();
@@ -322,8 +322,8 @@ ParameterNode::~ParameterNode()
     cleanup();
 }
 
-IMPLEMENT_POOL_ALLOCATED(FamilyNode);
-IMPLEMENT_POOL_ALLOCATED(ParameterNode);
+IMPLEMENT_POOL_ALLOCATED(FamilyNode, MemoryCategory::ECS);
+IMPLEMENT_POOL_ALLOCATED(ParameterNode, MemoryCategory::ECS);
 
 //----------------------------------------------------------------
 //          GetOrCreateAdjustableVisitor

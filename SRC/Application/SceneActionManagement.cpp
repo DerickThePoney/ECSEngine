@@ -88,5 +88,10 @@ const std::map<u32, std::string>& GetSceneActionsList()
     return SceneActionsFactoryManager::Instance().GetSceneActionsList();
 }
 
+void DestroySceneActionManager()
+{
+    SceneActionsFactoryManager::Destroy();
+}
+
 } // namespace SceneActionManagement
 } // namespace ECSEngine

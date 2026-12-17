@@ -11,7 +11,7 @@ struct NavMeshEdge;
 struct NavMeshFace;
 struct NavMeshVertex
 {
-    DECLARE_POOL_ALLOCATED(NavMeshVertex);
+    DECLARE_POOL_ALLOCATED(NavMeshVertex, MemoryCategory::Gameplay);
 
 public:
     vec2 Position = vec2(0.f);
@@ -21,7 +21,7 @@ public:
 
 struct NavMeshEdge
 {
-    DECLARE_POOL_ALLOCATED(NavMeshEdge);
+    DECLARE_POOL_ALLOCATED(NavMeshEdge, MemoryCategory::Gameplay);
 
 public:
     NavMeshVertex* Vertex = nullptr;
@@ -33,7 +33,7 @@ public:
 
 struct NavMeshFace
 {
-    DECLARE_POOL_ALLOCATED(NavMeshFace);
+    DECLARE_POOL_ALLOCATED(NavMeshFace, MemoryCategory::Gameplay);
 
 public:
     NavMeshEdge* Edge = nullptr;

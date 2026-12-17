@@ -12,7 +12,7 @@ namespace ECSEngine
 namespace Physics
 {
 
-IMPLEMENT_POOL_ALLOCATED(BallJointState);
+IMPLEMENT_POOL_ALLOCATED(BallJointState, MemoryCategory::Physics);
 
 void BallJointBatch::Initialize(Island* /*island*/)
 {
@@ -40,6 +40,9 @@ void BallJointBatch::Initialize(Island* /*island*/)
     }
 }
 
+// Velocity prepare. The ball joint keeps the anchors together and leaves rotation free,
+// except for an optional cone and an optional motor. The motor stays velocity-only so a gimbal can still steer.
+// The cone is also corrected in SolvePosition, because this velocity pass does not write an angle back.
 void BallJointBatch::PreSolve(Island* island, float dt)
 {
     PhysicsEngine& Engine = PhysicsEngine::Instance();
@@ -55,6 +58,7 @@ void BallJointBatch::PreSolve(Island* island, float dt)
         vec3& vB = island->FVelocities[S.IndexB].FLinearVelocity;
         vec3& wB = island->FVelocities[S.IndexB].FRotationVelocity;
 
+        // World anchors, and the same points relative to each center of mass. C = xB - xA.
         S.xA = (bodyA->GetTransform() * vec4::MakeHomogeneousPositionVec4(J->FConfig.FCommon.FAnchorALocal)).xyz();
         S.xB = (bodyB->GetTransform() * vec4::MakeHomogeneousPositionVec4(J->FConfig.FCommon.FAnchorBLocal)).xyz();
         S.rA = S.xA - bodyA->FCenterOfMassWorld;
@@ -65,6 +69,7 @@ void BallJointBatch::PreSolve(Island* island, float dt)
         ComputeJointConstraintForI(S.M_eff.y, S.bias.y, vec3(0.f, 1.f, 0.f), S.C.y, S.MA, S.MB, S.IA, S.IB, S.rA, S.rB, dt);
         ComputeJointConstraintForI(S.M_eff.z, S.bias.z, vec3(0.f, 0.f, 1.f), S.C.z, S.MA, S.MB, S.IA, S.IB, S.rA, S.rB, dt);
 
+        // Warm start. Reapplying last frame's impulse keeps the stack from sagging for one step.
         {
             const vec3 P = S.PointImpulse;
             vA -= P * S.MA;
@@ -82,6 +87,8 @@ void BallJointBatch::PreSolve(Island* island, float dt)
         S.coneAxis = vec3();
         S.coneAngle = 0.f;
 
+        // Cone: once the angle between the two axes passes the limit, a torque about coneAxis pulls it back.
+        // The axis is - (aA × aB), so a positive impulse reduces the angle. Inside the cone the impulse is cleared.
         if (J->FConfig.FEnableConeLimit)
         {
             const vec3 aA = Normalize((TA * vec4::MakeHomogeneousDirectionVec4(J->FAxisALocal)).xyz());
@@ -102,7 +109,7 @@ void BallJointBatch::PreSolve(Island* island, float dt)
                     const float C = S.coneAngle - J->FConfig.FMaxConeAngle;
                     const float K = Dot(S.coneAxis, S.IA * S.coneAxis) + Dot(S.coneAxis, S.IB * S.coneAxis);
                     S.coneM_eff = (fabsf(K) < 1e-3f) ? 0.f : 1.f / K;
-                    S.coneBias = (C < JOINT_ANGULAR_SLOP) ? 0.f : 0.1f * (JOINT_BAUMGARTE / dt) * C;
+                    S.coneBias = (C < JOINT_ANGULAR_SLOP) ? 0.f : -(JOINT_BAUMGARTE / dt) * C;
                 }
                 else
                 {
@@ -119,6 +126,9 @@ void BallJointBatch::PreSolve(Island* island, float dt)
         S.motorVelocityWorld = vec3();
         S.maxMotorImpulse = 0.f;
 
+        // Motor, in A's frame. Target mode turns the orientation error into an angular velocity
+        // (stiffness * rotation vector). Any component that would push further out through an active cone is removed.
+        // The delivered impulse is clamped to FMaxMotorTorque * dt.
         if (J->FEnableMotor)
         {
             const mat4 RA = mat4(bodyA->FOrientation);
@@ -133,7 +143,7 @@ void BallJointBatch::PreSolve(Island* island, float dt)
                 const mat4 Rtarget = EulerAnglesXYZ(J->FTargetEulerAngles.x, J->FTargetEulerAngles.y, J->FTargetEulerAngles.z);
                 const quat qTarget = quat::FromMat4(Rtarget);
                 const quat qErr = JointQuatConjugate(qRel) * qTarget;
-                motorVelLocal = JointQuatToRotVec(qErr) * J->FMotorStiffness;
+                motorVelLocal = JointQuatToRotVec(qErr, false) * J->FMotorStiffness;
             }
 
             S.motorVelocityWorld = S.e0 * motorVelLocal.x + S.e1 * motorVelLocal.y + S.e2 * motorVelLocal.z;
@@ -174,7 +184,7 @@ void BallJointBatch::PreSolve(Island* island, float dt)
     }
 }
 
-void BallJointBatch::Solve(Island* island)
+void BallJointBatch::SolveVelocity(Island* island)
 {
     foreachitem(S, FStates)
     {
@@ -183,6 +193,8 @@ void BallJointBatch::Solve(Island* island)
         vec3& vB = island->FVelocities[S.IndexB].FLinearVelocity;
         vec3& wB = island->FVelocities[S.IndexB].FRotationVelocity;
 
+        // Anchor velocity, including the tangential speed from each body's spin.
+        // All three axes read this one velocity, then the summed impulse is applied once.
         {
             const vec3 v_rel = (vB + Cross(wB, S.rB)) - (vA + Cross(wA, S.rA));
             vec3 P;
@@ -231,6 +243,42 @@ void BallJointBatch::Solve(Island* island)
     }
 }
 
+// Anchors first, then the cone when the limit is enabled. The motor stays velocity-only so the gimbal can still steer.
+// The cone used to be velocity-only too, and a fast step wrote an angle past FMaxConeAngle that nothing pulled back.
+bool BallJointBatch::SolvePosition(Island* /*island*/)
+{
+    bool any = false;
+    PhysicsEngine& Engine = PhysicsEngine::Instance();
+    foreachitem(S, FStates)
+    {
+        BallJoint* J = S.Joint;
+        RigidBody* bodyA = Engine.GetRigidBody(J->FBodyA);
+        RigidBody* bodyB = Engine.GetRigidBody(J->FBodyB);
+        AssertRelease(bodyA && bodyB);
+
+        JointPositionBody A;
+        JointPositionBody B;
+        JointLoadPositionBody(A, bodyA->FCenterOfMassWorld, bodyA->FOrientation, bodyA->FInvMass, bodyA->FInverseInertiaTensor);
+        JointLoadPositionBody(B, bodyB->FCenterOfMassWorld, bodyB->FOrientation, bodyB->FInvMass, bodyB->FInverseInertiaTensor);
+
+        const vec3 rA = JointRotate(A.orientation, J->FConfig.FCommon.FAnchorALocal - bodyA->FCenterOfMassLocal);
+        const vec3 rB = JointRotate(B.orientation, J->FConfig.FCommon.FAnchorBLocal - bodyB->FCenterOfMassLocal);
+        const vec3 separation = (B.center + rB) - (A.center + rA);
+
+        bool moved = ApplyJointPointSeparation(A, B, rA, rB, separation);
+        if (J->FConfig.FEnableConeLimit)
+            moved = ApplyBallConePosition(A, B, J->FAxisALocal, J->FAxisBLocal, J->FConfig.FMaxConeAngle) || moved;
+        if (!moved)
+            continue;
+
+        any = true;
+        JointStorePositionBody(bodyA->FPosition, bodyA->FCenterOfMassWorld, bodyA->FOrientation, bodyA->FCenterOfMassLocal, A);
+        JointStorePositionBody(bodyB->FPosition, bodyB->FCenterOfMassWorld, bodyB->FOrientation, bodyB->FCenterOfMassLocal, B);
+    }
+    return any;
+}
+
+// Store the velocity impulses for next frame's warm start. Position corrections are not included.
 void BallJointBatch::Shutdown()
 {
     foreachitem(S, FStates)

@@ -10,7 +10,7 @@ namespace Physics
 
 struct DistanceJointState
 {
-    DECLARE_POOL_ALLOCATED(DistanceJointState);
+    DECLARE_POOL_ALLOCATED(DistanceJointState, MemoryCategory::Physics);
 
 public:
     DistanceJoint* Joint = nullptr;
@@ -36,7 +36,7 @@ class DistanceJointBatch : public JointBatch<DistanceJoint, DistanceJointState, 
 public:
     void Initialize(Island* island) override;
     void PreSolve(Island* island, float dt) override;
-    void Solve(Island* island) override;
+    void SolveVelocity(Island* island) override;
     void Shutdown() override;
 };
 

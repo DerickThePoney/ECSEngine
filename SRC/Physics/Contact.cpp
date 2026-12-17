@@ -15,8 +15,8 @@ namespace ECSEngine
 {
 namespace Physics
 {
-IMPLEMENT_POOL_ALLOCATED(ContactPoint);
-IMPLEMENT_POOL_ALLOCATED(Contact);
+IMPLEMENT_POOL_ALLOCATED(ContactPoint, MemoryCategory::Physics);
+IMPLEMENT_POOL_ALLOCATED(Contact, MemoryCategory::Physics);
 
 namespace
 {

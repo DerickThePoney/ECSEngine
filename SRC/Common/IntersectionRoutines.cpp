@@ -224,6 +224,62 @@ bool RayPolygonClosestIntersection2D(const Ray2D& parRay,
     return result;
 }
 
+float ClosestRaySegment(const Ray3D& parRay, const Segment3D& parSegment, float& outSegmentT, vec3& outOnSegment)
+{
+    const vec3 seg = parSegment.End - parSegment.Start;
+    const vec3 fromStart = parRay.FOrigin - parSegment.Start;
+    const float a = LengthSq(parRay.FDirection);
+    const float e = LengthSq(seg);
+    constexpr float epsilon = 1e-6f;
+
+    float rayT = 0.f;
+    float segmentT = 0.f;
+    if (a <= epsilon && e <= epsilon)
+    {
+        rayT = 0.f;
+        segmentT = 0.f;
+    }
+    else if (a <= epsilon)
+    {
+        rayT = 0.f;
+        segmentT = Clamp(Dot(seg, fromStart) / e, 0.f, 1.f);
+    }
+    else if (e <= epsilon)
+    {
+        segmentT = 0.f;
+        rayT = Max(-Dot(parRay.FDirection, fromStart) / a, 0.f);
+    }
+    else
+    {
+        const float b = Dot(parRay.FDirection, seg);
+        const float c = Dot(parRay.FDirection, fromStart);
+        const float f = Dot(seg, fromStart);
+        const float denom = a * e - b * b;
+        if (denom > epsilon)
+            rayT = (b * f - c * e) / denom;
+        else
+            rayT = 0.f;
+        rayT = Max(rayT, 0.f);
+
+        segmentT = (b * rayT + f) / e;
+        if (segmentT < 0.f)
+        {
+            segmentT = 0.f;
+            rayT = Max(-c / a, 0.f);
+        }
+        else if (segmentT > 1.f)
+        {
+            segmentT = 1.f;
+            rayT = Max((b - c) / a, 0.f);
+        }
+    }
+
+    outSegmentT = segmentT;
+    outOnSegment = parSegment.Start + seg * segmentT;
+    const vec3 onRay = parRay.FOrigin + parRay.FDirection * rayT;
+    return LengthSq(onRay - outOnSegment);
+}
+
 bool RayPlaneIntersection3D(const Ray3D& parRay, const Plane& parPlane, float& outIntersection)
 {
     const float rndotpn = Dot(parRay.FDirection, parPlane.Normal);

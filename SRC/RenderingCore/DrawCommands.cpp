@@ -26,7 +26,7 @@ namespace Rendering
 //----------------------------------------------------------------
 class SetDebugMarkerCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(SetDebugMarkerCommand);
+    DECLARE_POOL_ALLOCATED(SetDebugMarkerCommand, MemoryCategory::Render);
 
 public:
     SetDebugMarkerCommand(const u16 parViewId, const std::string& parDebugMarker);
@@ -38,7 +38,7 @@ private:
     std::string FDebugMarker;
 };
 
-IMPLEMENT_POOL_ALLOCATED(SetDebugMarkerCommand);
+IMPLEMENT_POOL_ALLOCATED(SetDebugMarkerCommand, MemoryCategory::Render);
 SetDebugMarkerCommand::SetDebugMarkerCommand(const u16 parViewId, const std::string& parDebugMarker)
     : IDrawCommand(parViewId)
     , FDebugMarker(parDebugMarker)
@@ -59,7 +59,7 @@ void SetDebugMarkerCommand::SubmitCommand() const
 //----------------------------------------------------------------
 class SetViewTranformCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(SetViewTranformCommand);
+    DECLARE_POOL_ALLOCATED(SetViewTranformCommand, MemoryCategory::Render);
 
 public:
     SetViewTranformCommand(const u16 parViewId, const mat4& parViewTransform, const mat4& parProjection);
@@ -72,7 +72,7 @@ private:
     mat4 FProjection;
 };
 
-IMPLEMENT_POOL_ALLOCATED(SetViewTranformCommand);
+IMPLEMENT_POOL_ALLOCATED(SetViewTranformCommand, MemoryCategory::Render);
 SetViewTranformCommand::SetViewTranformCommand(const u16 parViewId, const mat4& parViewTransform, const mat4& parProjection)
     : IDrawCommand(parViewId)
     , FViewTransform(parViewTransform)
@@ -94,7 +94,7 @@ void SetViewTranformCommand::SubmitCommand() const
 //----------------------------------------------------------------
 class DrawBoxCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawBoxCommand);
+    DECLARE_POOL_ALLOCATED(DrawBoxCommand, MemoryCategory::Render);
 
 public:
     DrawBoxCommand(const u16 parViewId,
@@ -298,7 +298,7 @@ void DrawBoxCommand::SubmitCommand() const
     bgfx::submit(FViewId, instance->GetProgram()->ProgramHandle());
 }
 
-IMPLEMENT_POOL_ALLOCATED(DrawBoxCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawBoxCommand, MemoryCategory::Render);
 
 //----------------------------------------------------------------
 //          DrawDebugArrowCommand
@@ -306,7 +306,7 @@ IMPLEMENT_POOL_ALLOCATED(DrawBoxCommand);
 
 class DrawDebugArrowCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawDebugArrowCommand);
+    DECLARE_POOL_ALLOCATED(DrawDebugArrowCommand, MemoryCategory::Render);
 
 public:
     DrawDebugArrowCommand(const u16 parViewId,
@@ -454,7 +454,7 @@ void DrawDebugArrowCommand::SubmitCommand() const
     bgfx::submit(FViewId, instance->GetProgram()->ProgramHandle());
 }
 
-IMPLEMENT_POOL_ALLOCATED(DrawDebugArrowCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawDebugArrowCommand, MemoryCategory::Render);
 
 //----------------------------------------------------------------
 //          DrawDebugSphereCommand
@@ -462,7 +462,7 @@ IMPLEMENT_POOL_ALLOCATED(DrawDebugArrowCommand);
 
 class DrawDebugSphereCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawDebugSphereCommand);
+    DECLARE_POOL_ALLOCATED(DrawDebugSphereCommand, MemoryCategory::Render);
 
 public:
     DrawDebugSphereCommand(const u16 parViewId, const MaterialInstanceHandle& parMaterialInstanceHandle, const vec3& parCenter, const float radius, const u32 parColor);
@@ -586,7 +586,7 @@ void DrawDebugSphereCommand::SubmitCommand() const
     bgfx::submit(FViewId, instance->GetProgram()->ProgramHandle());
 }
 
-IMPLEMENT_POOL_ALLOCATED(DrawDebugSphereCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawDebugSphereCommand, MemoryCategory::Render);
 
 //----------------------------------------------------------------
 //          DrawLines3DCommand
@@ -594,7 +594,7 @@ IMPLEMENT_POOL_ALLOCATED(DrawDebugSphereCommand);
 
 class DrawLines3DCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawLines3DCommand);
+    DECLARE_POOL_ALLOCATED(DrawLines3DCommand, MemoryCategory::Render);
 
 public:
     DrawLines3DCommand(const u16 parViewId,
@@ -694,7 +694,7 @@ void DrawLines3DCommand::SubmitCommand() const
     bgfx::submit(FViewId, instance->GetProgram()->ProgramHandle());
 }
 
-IMPLEMENT_POOL_ALLOCATED(DrawLines3DCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawLines3DCommand, MemoryCategory::Render);
 
 //----------------------------------------------------------------
 //          DrawLines2DCommand
@@ -702,7 +702,7 @@ IMPLEMENT_POOL_ALLOCATED(DrawLines3DCommand);
 
 class DrawLines2DCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawLines2DCommand);
+    DECLARE_POOL_ALLOCATED(DrawLines2DCommand, MemoryCategory::Render);
 
 public:
     DrawLines2DCommand(const u16 parViewId,
@@ -809,7 +809,7 @@ void DrawLines2DCommand::SubmitCommand() const
     bgfx::submit(FViewId, instance->GetProgram()->ProgramHandle());
 }
 
-IMPLEMENT_POOL_ALLOCATED(DrawLines2DCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawLines2DCommand, MemoryCategory::Render);
 
 //----------------------------------------------------------------
 //          DrawLines2DKeepDataCommand
@@ -817,7 +817,7 @@ IMPLEMENT_POOL_ALLOCATED(DrawLines2DCommand);
 
 class DrawLines2DKeepDataCommand : public DrawLines2DCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawLines2DKeepDataCommand);
+    DECLARE_POOL_ALLOCATED(DrawLines2DKeepDataCommand, MemoryCategory::Render);
 
 public:
     DrawLines2DKeepDataCommand(const u16 parViewId,
@@ -847,7 +847,7 @@ DrawLines2DKeepDataCommand::DrawLines2DKeepDataCommand(const u16 parViewId,
 {
 }
 
-IMPLEMENT_POOL_ALLOCATED(DrawLines2DKeepDataCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawLines2DKeepDataCommand, MemoryCategory::Render);
 //----------------------------------------------------------------
 //          DrawFrustumCommand
 //----------------------------------------------------------------
@@ -867,7 +867,7 @@ void PushNormalVertices(const vec3 vertex, const vec3 normal, const u32 color, V
 
 class DrawFrustumCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawFrustumCommand);
+    DECLARE_POOL_ALLOCATED(DrawFrustumCommand, MemoryCategory::Render);
 
 public:
     DrawFrustumCommand(const u16 parViewId,
@@ -1084,14 +1084,14 @@ void DrawFrustumCommand::SubmitCommand() const
     bgfx::submit(FViewId, instance->GetProgram()->ProgramHandle());
 }
 
-IMPLEMENT_POOL_ALLOCATED(DrawFrustumCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawFrustumCommand, MemoryCategory::Render);
 
 //----------------------------------------------------------------
 //          DrawMeshCommand
 //----------------------------------------------------------------
 class DrawMeshCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawMeshCommand);
+    DECLARE_POOL_ALLOCATED(DrawMeshCommand, MemoryCategory::Render);
 
 public:
     DrawMeshCommand(const u16 parViewId,
@@ -1112,7 +1112,7 @@ private:
     MultiPassMaterialInstanceHandle FMultiPassMaterialInstanceHandle;
 };
 
-IMPLEMENT_POOL_ALLOCATED(DrawMeshCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawMeshCommand, MemoryCategory::Render);
 DrawMeshCommand::DrawMeshCommand(const u16 parViewId,
       const MeshHandle& parMeshHandle,
       const MaterialInstanceHandle& parMaterialInstanceHandle,
@@ -1184,7 +1184,7 @@ void DrawMeshCommand::SubmitCommand() const
 
 class DrawVerticesCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawVerticesCommand);
+    DECLARE_POOL_ALLOCATED(DrawVerticesCommand, MemoryCategory::Render);
 
 public:
     DrawVerticesCommand(const u16 parViewId,
@@ -1207,7 +1207,7 @@ private:
     MaterialInstanceHandle FMaterialInstanceHandle;
 };
 
-IMPLEMENT_POOL_ALLOCATED(DrawVerticesCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawVerticesCommand, MemoryCategory::Render);
 DrawVerticesCommand::DrawVerticesCommand(const u16 parViewId,
       const vec3* parVertices,
       const u32 parVerticesSize,
@@ -1278,7 +1278,7 @@ void DrawVerticesCommand::SubmitCommand() const
 
 class DrawCircleCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawCircleCommand);
+    DECLARE_POOL_ALLOCATED(DrawCircleCommand, MemoryCategory::Render);
 
 public:
     DrawCircleCommand(const u16 parViewId,
@@ -1295,7 +1295,7 @@ private:
     MaterialInstanceHandle FMaterialInstanceHandle;
 };
 
-IMPLEMENT_POOL_ALLOCATED(DrawCircleCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawCircleCommand, MemoryCategory::Render);
 
 DrawCircleCommand::DrawCircleCommand(const u16 parViewId,
       const CircleFeedbackParameters& parParams,
@@ -1390,7 +1390,7 @@ void DrawCircleCommand::SubmitCommand() const
 
 class DrawCircularChunkCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(DrawCircularChunkCommand);
+    DECLARE_POOL_ALLOCATED(DrawCircularChunkCommand, MemoryCategory::Render);
 
 public:
     DrawCircularChunkCommand(const u16 parViewId,
@@ -1407,7 +1407,7 @@ private:
     MaterialInstanceHandle FMaterialInstanceHandle;
 };
 
-IMPLEMENT_POOL_ALLOCATED(DrawCircularChunkCommand);
+IMPLEMENT_POOL_ALLOCATED(DrawCircularChunkCommand, MemoryCategory::Render);
 
 DrawCircularChunkCommand::DrawCircularChunkCommand(const u16 parViewId,
       const CircularGridChunkFeedbackParameters& parParameters,
@@ -1500,7 +1500,7 @@ void DrawCircularChunkCommand::SubmitCommand() const
 
 class BlitWithMaterialCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(BlitWithMaterialCommand);
+    DECLARE_POOL_ALLOCATED(BlitWithMaterialCommand, MemoryCategory::Render);
 
 public:
     BlitWithMaterialCommand(const u16 parViewId, const MaterialInstanceHandle& parMaterialInstanceHandle);
@@ -1512,7 +1512,7 @@ private:
     MaterialInstanceHandle FMaterialInstanceHandle;
 };
 
-IMPLEMENT_POOL_ALLOCATED(BlitWithMaterialCommand);
+IMPLEMENT_POOL_ALLOCATED(BlitWithMaterialCommand, MemoryCategory::Render);
 
 BlitWithMaterialCommand::BlitWithMaterialCommand(const u16 parViewId, const MaterialInstanceHandle& parMaterialInstanceHandle)
     : IDrawCommand(parViewId)
@@ -1591,7 +1591,7 @@ void BlitWithMaterialCommand::SubmitCommand() const
 
 class SetSamplerUniformCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(SetSamplerUniformCommand);
+    DECLARE_POOL_ALLOCATED(SetSamplerUniformCommand, MemoryCategory::Render);
 
 public:
     SetSamplerUniformCommand(const u16 parViewId, const std::string& parUniformName, const TextureHandle& parHandle, const u32 parSlot);
@@ -1605,7 +1605,7 @@ private:
     u32 FSlot;
 };
 
-IMPLEMENT_POOL_ALLOCATED(SetSamplerUniformCommand);
+IMPLEMENT_POOL_ALLOCATED(SetSamplerUniformCommand, MemoryCategory::Render);
 
 SetSamplerUniformCommand::SetSamplerUniformCommand(const u16 parViewId, const std::string& parUniformName, const TextureHandle& parHandle, const u32 parSlot)
     : IDrawCommand(parViewId)
@@ -1626,7 +1626,7 @@ void SetSamplerUniformCommand::SubmitCommand() const
 
 class SetFreeFormSamplerUniformCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(SetFreeFormSamplerUniformCommand);
+    DECLARE_POOL_ALLOCATED(SetFreeFormSamplerUniformCommand, MemoryCategory::Render);
 
 public:
     SetFreeFormSamplerUniformCommand(const u16 parViewId, const std::string& parUniformName, const u32& parHandle, const u32 parSlot);
@@ -1640,7 +1640,7 @@ private:
     u32 FSlot;
 };
 
-IMPLEMENT_POOL_ALLOCATED(SetFreeFormSamplerUniformCommand);
+IMPLEMENT_POOL_ALLOCATED(SetFreeFormSamplerUniformCommand, MemoryCategory::Render);
 
 SetFreeFormSamplerUniformCommand::SetFreeFormSamplerUniformCommand(const u16 parViewId, const std::string& parUniformName, const u32& parHandle, const u32 parSlot)
     : IDrawCommand(parViewId)
@@ -1661,7 +1661,7 @@ void SetFreeFormSamplerUniformCommand::SubmitCommand() const
 
 class SetVec4UniformCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(SetVec4UniformCommand);
+    DECLARE_POOL_ALLOCATED(SetVec4UniformCommand, MemoryCategory::Render);
 
 public:
     SetVec4UniformCommand(const u16 parViewId, const std::string& parUniformName, const vec4& parUniformValue);
@@ -1674,7 +1674,7 @@ private:
     vec4 FData;
 };
 
-IMPLEMENT_POOL_ALLOCATED(SetVec4UniformCommand);
+IMPLEMENT_POOL_ALLOCATED(SetVec4UniformCommand, MemoryCategory::Render);
 
 SetVec4UniformCommand::SetVec4UniformCommand(const u16 parViewId, const std::string& parUniformName, const vec4& parUniformValue)
     : IDrawCommand(parViewId)
@@ -1694,7 +1694,7 @@ void SetVec4UniformCommand::SubmitCommand() const
 
 class SetMat3UniformCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(SetMat3UniformCommand);
+    DECLARE_POOL_ALLOCATED(SetMat3UniformCommand, MemoryCategory::Render);
 
 public:
     SetMat3UniformCommand(const u16 parViewId, const std::string& parUniformName, const mat3& parUniformValue);
@@ -1707,7 +1707,7 @@ private:
     mat3 FData;
 };
 
-IMPLEMENT_POOL_ALLOCATED(SetMat3UniformCommand);
+IMPLEMENT_POOL_ALLOCATED(SetMat3UniformCommand, MemoryCategory::Render);
 
 SetMat3UniformCommand::SetMat3UniformCommand(const u16 parViewId, const std::string& parUniformName, const mat3& parUniformValue)
     : IDrawCommand(parViewId)
@@ -1727,7 +1727,7 @@ void SetMat3UniformCommand::SubmitCommand() const
 
 class SetMat4UniformCommand : public IDrawCommand
 {
-    DECLARE_POOL_ALLOCATED(SetMat4UniformCommand);
+    DECLARE_POOL_ALLOCATED(SetMat4UniformCommand, MemoryCategory::Render);
 
 public:
     SetMat4UniformCommand(const u16 parViewId, const std::string& parUniformName, const mat4& parUniformValue);
@@ -1740,7 +1740,7 @@ private:
     mat4 FData;
 };
 
-IMPLEMENT_POOL_ALLOCATED(SetMat4UniformCommand);
+IMPLEMENT_POOL_ALLOCATED(SetMat4UniformCommand, MemoryCategory::Render);
 
 SetMat4UniformCommand::SetMat4UniformCommand(const u16 parViewId, const std::string& parUniformName, const mat4& parUniformValue)
     : IDrawCommand(parViewId)
@@ -1757,7 +1757,7 @@ void SetMat4UniformCommand::SubmitCommand() const
 //----------------------------------------------------------------
 //          DrawCommandBuffer
 //----------------------------------------------------------------
-IMPLEMENT_POOL_ALLOCATED(DrawCommandBuffer);
+IMPLEMENT_POOL_ALLOCATED(DrawCommandBuffer, MemoryCategory::Render);
 
 DrawCommandBuffer::DrawCommandBuffer(const u16 parViewId)
     : FViewId(parViewId)

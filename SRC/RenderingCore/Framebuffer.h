@@ -25,7 +25,7 @@ enum Type : u8
 
 class FramebufferInstance
 {
-    DECLARE_POOL_ALLOCATED(FramebufferInstance);
+    DECLARE_POOL_ALLOCATED(FramebufferInstance, MemoryCategory::Render);
 
 public:
     FramebufferInstance(const FramebufferSizeType::Type parSizeType, const uvec2 parSize);

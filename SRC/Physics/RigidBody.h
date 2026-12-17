@@ -20,7 +20,7 @@ enum ERigidBodyFlag : u32
 struct ContactEdge;
 struct RigidBody
 {
-    DECLARE_POOL_ALLOCATED(RigidBody);
+    DECLARE_POOL_ALLOCATED(RigidBody, MemoryCategory::Physics);
 
 public:
     PhysicsBodyHandle FHandle;
@@ -51,6 +51,7 @@ public:
     mat3 FInverseInertiaTensorWorld;
     float FMass = 0.f;
     float FInvMass = 1.f;
+    float FDensity = 1.f;
 
     float FGravityScale = 1.f;
 

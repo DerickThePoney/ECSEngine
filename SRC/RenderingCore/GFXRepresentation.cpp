@@ -16,7 +16,7 @@ namespace ECSEngine
 {
 namespace Rendering
 {
-IMPLEMENT_POOL_ALLOCATED(GFXRepresentation);
+IMPLEMENT_POOL_ALLOCATED(GFXRepresentation, MemoryCategory::Render);
 GFXRepresentation::GFXRepresentation(const u32 parId)
     : FId(parId)
 {
@@ -47,7 +47,7 @@ void GFXRepresentation::Initialise(const GFXRepresentationInitialiser& parInit)
     {
         FVisualModel.reset(new VisualModel());
         AssertRelease(FVisualModel != nullptr);
-        FVisualModel->Init(descriptor->MaterialName(), descriptor->IsMultiPassMaterial(), descriptor->MeshFile());
+        FVisualModel->Init(descriptor->MaterialName(), descriptor->IsMultiPassMaterial(), descriptor->MeshFile(), parInit.FMaxRenderDistance);
 
         FSkelettonPose = SkelettonManager::Instance().CreateSkelettonPose_ReturnPose(FId, FVisualModel->GetMeshHandle());
     }
@@ -61,7 +61,10 @@ void GFXRepresentation::Initialise(const GFXRepresentationInitialiser& parInit)
 
     const MemoryView<const std::unique_ptr<AbstractGFXOperatorDescriptor>> operators = descriptor->OperatorDescriptors();
     FGFXOperators.reserve(operators.size());
-    forrange(i, 0, operators.size()) { FGFXOperators.push_back(std::unique_ptr<AbstractGFXOperator>(operators[i]->CreateOperator())); }
+    forrange(i, 0, operators.size())
+    {
+        FGFXOperators.push_back(std::unique_ptr<AbstractGFXOperator>(operators[i]->CreateOperator()));
+    }
 }
 
 void GFXRepresentation::Update(float parCurrentTime)
@@ -87,6 +90,12 @@ void GFXRepresentation::Update(float parCurrentTime)
 void GFXRepresentation::SwapQueues()
 {
     FCurrentMessageQueue = 1 - FCurrentMessageQueue;
+}
+
+void GFXRepresentation::Shift(const vec3& Delta)
+{
+    if (FCarrier != nullptr)
+        FCarrier->Shift(Delta);
 }
 
 void GFXRepresentation::ProcessMessages()

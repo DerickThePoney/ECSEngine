@@ -14,20 +14,9 @@ class ResourceCache;
 class SoundResourceCache final : public Singleton<SoundResourceCache>
 {
 public:
-    SoundResourceCache()
-        : Singleton<SoundResourceCache>()
-        , FCache(nullptr)
-    {
-    }
+    SoundResourceCache();
 
-    ~SoundResourceCache()
-    {
-        if (FCache != nullptr)
-        {
-            delete FCache;
-            FCache = nullptr;
-        }
-    }
+    ~SoundResourceCache();
 
 public:
     ResourceCache* FCache;

@@ -21,11 +21,13 @@ public:
 
     const std::string& GFXRepresentationDescriptorName() const { return FGFXRepresentationDescriptorName; }
     bool IsSelectable() const { return FIsSelectable; }
+    float MaxRenderDistance() const { return FMaxRenderDistance; }
 
     template<class Archive>
     void serialize(Archive& ar)
     {
         PROPERTYFIELD(GFXRepresentationDescriptorName, "");
+        PROPERTYFIELD(MaxRenderDistance, -1.f);
         PROPERTYFIELD(IsSelectable, true);
     }
 
@@ -34,6 +36,8 @@ protected:
 
 private:
     std::string FGFXRepresentationDescriptorName;
+
+    float FMaxRenderDistance = -1.f;
 
     bool FIsSelectable = true;
 };

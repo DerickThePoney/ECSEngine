@@ -9,7 +9,7 @@ namespace Physics
 struct RigidBody;
 struct AABBNode
 {
-    DECLARE_POOL_ALLOCATED(AABBNode);
+    DECLARE_POOL_ALLOCATED(AABBNode, MemoryCategory::Physics);
 
 public:
     AABB3f FAABB;
@@ -45,6 +45,8 @@ public:
     void OverlapQuery(const AABB3f& parAABB, const FQueryCallback& Callback);
 
     AABB3f GetFatAABB3f(const PhysicsBodyHandle& parHandle) const;
+
+    void TranslateTree(const vec3& Delta);
 
 #ifdef PERFORM_SECURITY_CHECKS
     void DebugTree();

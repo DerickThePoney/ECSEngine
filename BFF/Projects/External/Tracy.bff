@@ -1,6 +1,6 @@
 {
     .ProjectName = 'Tracy'
-    .ProjectPath = 'External/tracy'
+    .ProjectPath = 'External/tracy/public'
     .ProjectFilesPath = .ProjectPath
     .AdditionnalIncludePaths = { .ProjectPath}
     .CompilerInputPattern = "TracyClient.cpp"

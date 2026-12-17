@@ -2,12 +2,25 @@
 
 #include "Application/BaseApplication.h"
 #include "Application/CommonLoaders.h"
+#include "Application/SceneActionManagement.h"
 #include "AssetCookerUpdater.h"
 #include "Common/CallStack.h"
 #include "Common/MainOptions.h"
+#include "ECSCore/EntityTemplateManagerMethods.h"
+#include "RenderingCore/GFXOperator.h"
 
 int main(int argc, char** argv)
 {
+    struct StaticRegistryCleanup
+    {
+        ~StaticRegistryCleanup()
+        {
+            ECSEngine::EntityTemplateManagerMethods::Cleanup();
+            ECSEngine::SceneActionManagement::DestroySceneActionManager();
+            ECSEngine::Rendering::GFXOperatorDescriptorFactory::DestroyManager();
+        }
+    } staticRegistryCleanup;
+
     ECSEngine::CallStack::InitializeSymbols();
     ECSEngine::ReadMainCommandLine(argc, argv);
 #ifndef COMPILE_FINAL

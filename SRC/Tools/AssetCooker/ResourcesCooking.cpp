@@ -1,8 +1,9 @@
-﻿#include "stdafx.h"
+#include "stdafx.h"
 
 #include "ResourcesCooking.h"
 
 #include "Common/Logger.h"
+#include "Common/MainOptions.h"
 #include "Common/Resource.h"
 #include "Common/ResourceCache.h"
 #include "Common/ResourceFile.h"
@@ -397,7 +398,11 @@ void CompileShaders(const std::vector<std::string>& parShadersFiles)
     processes.reserve(parShadersFiles.size());
     foreachitemconst(file, parShadersFiles)
     {
-        if (!ResourceCheck::HasFileChanged(file))
+        bool bShouldCompile = ResourceCheck::HasFileChanged(file);
+#ifndef COMPILE_FINAL
+        bShouldCompile = bShouldCompile || Options.ForceShaderCompilation;
+#endif
+        if (!bShouldCompile)
             continue;
         auto pos = file.find_last_of('\\');
         std::string fileNoPath = "";

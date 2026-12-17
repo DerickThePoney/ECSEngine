@@ -16,7 +16,7 @@ namespace Rendering
 
 class ProgramDescriptor final : public RefCountedObject
 {
-    DECLARE_POOL_ALLOCATED(ProgramDescriptor);
+    DECLARE_POOL_ALLOCATED(ProgramDescriptor, MemoryCategory::Render);
 
 public:
     ProgramDescriptor();
@@ -60,7 +60,7 @@ private:
 
 class MultiPassProgramDescriptor final : public RefCountedObject
 {
-    DECLARE_POOL_ALLOCATED(MultiPassProgramDescriptor);
+    DECLARE_POOL_ALLOCATED(MultiPassProgramDescriptor, MemoryCategory::Render);
 
 public:
     using ShaderSubstitution = std::string;
@@ -117,7 +117,7 @@ private:
 //----------------------------------------------------------------
 class MaterialDescriptor final : public RefCountedObject
 {
-    DECLARE_POOL_ALLOCATED(MaterialDescriptor);
+    DECLARE_POOL_ALLOCATED(MaterialDescriptor, MemoryCategory::Render);
 
 public:
     MaterialDescriptor();
@@ -140,7 +140,7 @@ private:
 //----------------------------------------------------------------
 class MultiPassMaterialDescriptor final : public RefCountedObject
 {
-    DECLARE_POOL_ALLOCATED(MultiPassMaterialDescriptor);
+    DECLARE_POOL_ALLOCATED(MultiPassMaterialDescriptor, MemoryCategory::Render);
 
 public:
     MultiPassMaterialDescriptor();

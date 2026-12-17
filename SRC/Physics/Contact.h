@@ -54,7 +54,7 @@ union FeaturePair
 
 struct ContactPoint
 {
-    DECLARE_POOL_ALLOCATED(ContactPoint);
+    DECLARE_POOL_ALLOCATED(ContactPoint, MemoryCategory::Physics);
 
 public:
     vec3 FPosition;
@@ -73,7 +73,7 @@ struct ContactManifold
 
 struct Contact
 {
-    DECLARE_POOL_ALLOCATED(Contact);
+    DECLARE_POOL_ALLOCATED(Contact, MemoryCategory::Physics);
 
 public:
     void Evaluate();

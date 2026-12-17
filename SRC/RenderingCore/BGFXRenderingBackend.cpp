@@ -33,7 +33,9 @@ void BGFXRenderingBackend::Init()
     bgfxInit.platformData.type = bgfx::NativeWindowHandleType::Default;
     bgfxInit.type = bgfx::RendererType::Direct3D11; // Automatically choose a renderer.
 
+#ifndef ENABLE_BGFX_PROFILING
     bgfxInit.reset = BGFX_RESET_VSYNC;
+#endif
     // #ifdef PERFORM_SECURITY_CHECKS
     //     bgfxInit.debug = true;
     // #endif

@@ -53,10 +53,14 @@ struct alignas(4) Matrix2x2f
 
     inline void operator*=(const Matrix2x2f& parA)
     {
-        FValues[0] = FValues[0] * parA.FValues[0] + FValues[1] * parA.FValues[2];
-        FValues[1] = FValues[0] * parA.FValues[1] + FValues[1] * parA.FValues[3];
-        FValues[2] = FValues[2] * parA.FValues[0] + FValues[3] * parA.FValues[2];
-        FValues[3] = FValues[2] * parA.FValues[1] + FValues[3] * parA.FValues[3];
+        const float r0 = FValues[0] * parA.FValues[0] + FValues[2] * parA.FValues[1];
+        const float r1 = FValues[1] * parA.FValues[0] + FValues[3] * parA.FValues[1];
+        const float r2 = FValues[0] * parA.FValues[2] + FValues[2] * parA.FValues[3];
+        const float r3 = FValues[1] * parA.FValues[2] + FValues[3] * parA.FValues[3];
+        FValues[0] = r0;
+        FValues[1] = r1;
+        FValues[2] = r2;
+        FValues[3] = r3;
     }
 
     inline Matrix2x2f operator*=(const float parA)
@@ -154,15 +158,16 @@ struct alignas(4) Matrix3x3f
 
     inline void operator*=(const Matrix3x3f& parA)
     {
-        FValues[0] = FValues[0] * parA.FValues[0] + FValues[1] * parA.FValues[3] + FValues[2] * parA.FValues[6];
-        FValues[1] = FValues[0] * parA.FValues[1] + FValues[1] * parA.FValues[4] + FValues[2] * parA.FValues[7];
-        FValues[2] = FValues[0] * parA.FValues[2] + FValues[1] * parA.FValues[5] + FValues[2] * parA.FValues[8];
-        FValues[3] = FValues[3] * parA.FValues[0] + FValues[4] * parA.FValues[3] + FValues[5] * parA.FValues[6];
-        FValues[4] = FValues[3] * parA.FValues[1] + FValues[4] * parA.FValues[4] + FValues[5] * parA.FValues[7];
-        FValues[5] = FValues[3] * parA.FValues[2] + FValues[4] * parA.FValues[5] + FValues[5] * parA.FValues[8];
-        FValues[6] = FValues[6] * parA.FValues[0] + FValues[7] * parA.FValues[3] + FValues[8] * parA.FValues[6];
-        FValues[7] = FValues[6] * parA.FValues[1] + FValues[7] * parA.FValues[4] + FValues[8] * parA.FValues[7];
-        FValues[8] = FValues[6] * parA.FValues[2] + FValues[7] * parA.FValues[5] + FValues[8] * parA.FValues[8];
+        Matrix3x3f result;
+        for (u32 c = 0; c < Size; ++c)
+        {
+            for (u32 r = 0; r < Size; ++r)
+            {
+                result.FValues[c * Size + r] = FValues[r] * parA.FValues[c * Size] + FValues[r + Size] * parA.FValues[c * Size + 1] +
+                      FValues[2 * Size + r] * parA.FValues[c * Size + 2];
+            }
+        }
+        *this = result;
     }
 
     inline Matrix3x3f operator*=(const float parA)
@@ -250,14 +255,16 @@ struct alignas(4) Matrix4x4f
 
     inline void operator*=(const Matrix4x4f& parA)
     {
-        for (u32 r = 0; r < Matrix4x4f::Size; ++r)
+        Matrix4x4f result;
+        for (u32 c = 0; c < Size; ++c)
         {
-            for (u32 c = 0; c < Matrix4x4f::Size; ++c)
+            for (u32 r = 0; r < Size; ++r)
             {
-                FValues[r * Size + c] = FValues[r * Size] * parA.FValues[c] + FValues[r * Size + 1] * parA.FValues[Size + c] + FValues[r * Size + 2] * parA.FValues[2 * Size + c] +
-                      FValues[r * Size + 3] * parA.FValues[3 * Size + c];
+                result.FValues[c * Size + r] = FValues[r] * parA.FValues[c * Size] + FValues[r + Size] * parA.FValues[c * Size + 1] +
+                      FValues[2 * Size + r] * parA.FValues[c * Size + 2] + FValues[3 * Size + r] * parA.FValues[c * Size + 3];
             }
         }
+        *this = result;
     }
 
     inline Matrix4x4f operator*=(const float parA)

@@ -17,7 +17,7 @@ mat2 Mul(const mat2& parA, const mat2& parB)
     result.FValues[0] = parA.FValues[0] * parB.FValues[0] + parA.FValues[2] * parB.FValues[1];
     result.FValues[1] = parA.FValues[1] * parB.FValues[0] + parA.FValues[3] * parB.FValues[1];
     result.FValues[2] = parA.FValues[0] * parB.FValues[2] + parA.FValues[2] * parB.FValues[3];
-    result.FValues[3] = parA.FValues[1] * parB.FValues[1] + parA.FValues[3] * parB.FValues[3];
+    result.FValues[3] = parA.FValues[1] * parB.FValues[2] + parA.FValues[3] * parB.FValues[3];
     return result;
 }
 
@@ -63,15 +63,15 @@ mat2 Add(const mat2& parA, const mat2& parB)
 mat3 Add(const mat3& parA, const mat3& parB)
 {
     mat3 result;
-    result.FValues[0] = parA.FValues[0] + parA.FValues[0];
-    result.FValues[1] = parA.FValues[1] + parA.FValues[1];
-    result.FValues[2] = parA.FValues[2] + parA.FValues[2];
-    result.FValues[3] = parA.FValues[3] + parA.FValues[3];
-    result.FValues[4] = parA.FValues[4] + parA.FValues[4];
-    result.FValues[5] = parA.FValues[5] + parA.FValues[5];
-    result.FValues[6] = parA.FValues[6] + parA.FValues[6];
-    result.FValues[7] = parA.FValues[7] + parA.FValues[7];
-    result.FValues[8] = parA.FValues[8] + parA.FValues[8];
+    result.FValues[0] = parA.FValues[0] + parB.FValues[0];
+    result.FValues[1] = parA.FValues[1] + parB.FValues[1];
+    result.FValues[2] = parA.FValues[2] + parB.FValues[2];
+    result.FValues[3] = parA.FValues[3] + parB.FValues[3];
+    result.FValues[4] = parA.FValues[4] + parB.FValues[4];
+    result.FValues[5] = parA.FValues[5] + parB.FValues[5];
+    result.FValues[6] = parA.FValues[6] + parB.FValues[6];
+    result.FValues[7] = parA.FValues[7] + parB.FValues[7];
+    result.FValues[8] = parA.FValues[8] + parB.FValues[8];
     return result;
 }
 
@@ -96,15 +96,15 @@ mat2 Sub(const mat2& parA, const mat2& parB)
 mat3 Sub(const mat3& parA, const mat3& parB)
 {
     mat3 result;
-    result.FValues[0] = parA.FValues[0] - parA.FValues[0];
-    result.FValues[1] = parA.FValues[1] - parA.FValues[1];
-    result.FValues[2] = parA.FValues[2] - parA.FValues[2];
-    result.FValues[3] = parA.FValues[3] - parA.FValues[3];
-    result.FValues[4] = parA.FValues[4] - parA.FValues[4];
-    result.FValues[5] = parA.FValues[5] - parA.FValues[5];
-    result.FValues[6] = parA.FValues[6] - parA.FValues[6];
-    result.FValues[7] = parA.FValues[7] - parA.FValues[7];
-    result.FValues[8] = parA.FValues[8] - parA.FValues[8];
+    result.FValues[0] = parA.FValues[0] - parB.FValues[0];
+    result.FValues[1] = parA.FValues[1] - parB.FValues[1];
+    result.FValues[2] = parA.FValues[2] - parB.FValues[2];
+    result.FValues[3] = parA.FValues[3] - parB.FValues[3];
+    result.FValues[4] = parA.FValues[4] - parB.FValues[4];
+    result.FValues[5] = parA.FValues[5] - parB.FValues[5];
+    result.FValues[6] = parA.FValues[6] - parB.FValues[6];
+    result.FValues[7] = parA.FValues[7] - parB.FValues[7];
+    result.FValues[8] = parA.FValues[8] - parB.FValues[8];
     return result;
 }
 
@@ -367,13 +367,13 @@ mat4 EulerAnglesXYZ(const float X, const float Y, const float Z)
 
 vec3 ExtractEulerAnglesXYZ(const mat4& m)
 {
-    float T1 = Atan2(m.FValues[9], m.FValues[10]);
-    float C2 = sqrtf(m.FValues[0] * m.FValues[0] + m.FValues[4] * m.FValues[4]);
-    float T2 = Atan2(-m.FValues[8], C2);
-    float S1 = sinf(T1);
-    float C1 = cosf(T1);
-    float T3 = Atan2(S1 * m.FValues[2] - C1 * m.FValues[1], C1 * m.FValues[5] - S1 * m.FValues[6]);
-    return vec3(-T1, -T2, -T3);
+    // Inverse of EulerAnglesXYZ for |Z| under 90°. Column 2 stores (sin Y cos Z, -sin Z, cos Y cos Z).
+    const float sinZ = -m.FValues[9];
+    const float cosZ = sqrtf(m.FValues[8] * m.FValues[8] + m.FValues[10] * m.FValues[10]);
+    const float Z = Atan2(sinZ, cosZ);
+    const float Y = Atan2(m.FValues[8], m.FValues[10]);
+    const float X = Atan2(m.FValues[1], m.FValues[5]);
+    return vec3(X, Y, Z);
 }
 
 mat4 LookAt(const vec3& parEye, const vec3& parCenter, const vec3& parUp)

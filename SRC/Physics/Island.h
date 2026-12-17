@@ -22,6 +22,7 @@ class Island
     friend class DistanceJointBatch;
     friend class BallJointBatch;
     friend class HingeJointBatch;
+    friend class WeldJointBatch;
 
 public:
     void Initialise();
@@ -37,6 +38,7 @@ public:
 private:
     std::vector<RigidBody*> FBodies;
     std::vector<VelocityState> FVelocities;
+    std::vector<vec3> FPositions;
     std::vector<Contact*> FContacts;
     std::vector<ContactState> FContactStates;
 };

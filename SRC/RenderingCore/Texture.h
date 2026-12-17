@@ -12,7 +12,7 @@ class TextureDescriptor;
 //----------------------------------------------------------------
 class Texture : public RefCountedObject
 {
-    DECLARE_POOL_ALLOCATED(Texture);
+    DECLARE_POOL_ALLOCATED(Texture, MemoryCategory::Render);
 
 public:
     Texture(const TextureDescriptor* parTextureDescriptor, const std::string& parTextureName);

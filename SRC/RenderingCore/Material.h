@@ -64,7 +64,7 @@ private:
 //----------------------------------------------------------------
 class MaterialInstance final : public RefCountedObject
 {
-    DECLARE_POOL_ALLOCATED(MaterialInstance);
+    DECLARE_POOL_ALLOCATED(MaterialInstance, MemoryCategory::Render);
 
 public:
     MaterialInstance(const Program* const parProgram, const MaterialDescriptor* const parMaterialDescriptor);
@@ -93,7 +93,7 @@ private:
 //----------------------------------------------------------------
 class MultiPassMaterialInstance final : public RefCountedObject
 {
-    DECLARE_POOL_ALLOCATED(MultiPassMaterialInstance);
+    DECLARE_POOL_ALLOCATED(MultiPassMaterialInstance, MemoryCategory::Render);
 
 public:
     MultiPassMaterialInstance(const MultiPassProgram* const parProgram, const MultiPassMaterialDescriptor* const parMaterialDescriptor);

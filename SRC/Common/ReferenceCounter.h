@@ -6,7 +6,7 @@ namespace ECSEngine
 constexpr u32 ReferenceCounterPoolSize = 8192;
 class ReferenceCounter
 {
-    DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(ReferenceCounter, ReferenceCounterPoolSize);
+    DECLARE_POOL_ALLOCATED_CUSTOM_CHUNK_SIZE(ReferenceCounter, ReferenceCounterPoolSize, MemoryCategory::Uncategorised);
 
 public:
     ReferenceCounter();

@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "Common/MemoryTracker.h"
 #include "Common/Types.h"
 
 namespace ECSEngine
@@ -46,6 +47,7 @@ public:
 
 private:
     void AllocateNewChunk();
+    static std::set<u32> MakeIndexSet();
 
 private:
     u32 FSize;
@@ -56,6 +58,8 @@ private:
 template<class T, int ChunkSize, bool IsFixed>
 void ECSEngine::ModulePoolAllocator<T, ChunkSize, IsFixed>::AllocateNewChunk()
 {
+    RetainedCapacityScope retained;
+    MemoryCategoryScope memory(MemoryCategory::Modules);
     AssertRelease(!IsFixed || FSize == 0);
     FChunks.push_back(new ModuleDataChunk<T, ChunkSize>());
     FSize += ChunkSize;
@@ -79,8 +83,10 @@ ModulePoolAllocator<T, ChunkSize, IsFixed>::~ModulePoolAllocator()
         const u32 chunkIndex = *it / ChunkSize;
         const u32 indexInChunk = *it % ChunkSize;
         FChunks[chunkIndex]->AsPtr(indexInChunk)->~T();
-        delete FChunks[chunkIndex];
     }
+
+    forrange(i, 0, FChunks.size())
+        delete FChunks[i];
 }
 
 template<class T, int ChunkSize, bool IsFixed>
@@ -112,13 +118,26 @@ void ModulePoolAllocator<T, ChunkSize, IsFixed>::AllocateAtIndex(u32 parIndex)
 
     pointer_type ptr = FChunks[chunkIndex]->AsPtr(indexInChunk);
     new (ptr) T;
-    FAllocatedIndexes.insert(parIndex);
+
+    {
+        RetainedCapacityScope retained;
+        MemoryCategoryScope memory(MemoryCategory::Modules);
+        FAllocatedIndexes.insert(parIndex);
+    }
+}
+
+template<class T, int ChunkSize, bool IsFixed>
+std::set<u32> ModulePoolAllocator<T, ChunkSize, IsFixed>::MakeIndexSet()
+{
+    RetainedCapacityScope retained;
+    MemoryCategoryScope memory(MemoryCategory::Modules);
+    return {};
 }
 
 template<class T, int ChunkSize, bool IsFixed>
 ModulePoolAllocator<T, ChunkSize, IsFixed>::ModulePoolAllocator()
     : FSize(0)
-    , FAllocatedIndexes()
+    , FAllocatedIndexes(MakeIndexSet())
 {
     AllocateNewChunk();
 #ifdef PERFORM_SECURITY_CHECKS

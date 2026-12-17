@@ -6,7 +6,7 @@ namespace ECSEngine
 {
 namespace Rendering
 {
-IMPLEMENT_POOL_ALLOCATED(GFXRepresentationProxy);
+IMPLEMENT_POOL_ALLOCATED(GFXRepresentationProxy, MemoryCategory::Render);
 GFXRepresentationProxy::GFXRepresentationProxy()
 {
 }

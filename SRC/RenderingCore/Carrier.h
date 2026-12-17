@@ -8,12 +8,14 @@ namespace Rendering
 {
 class Carrier
 {
-    DECLARE_POOL_ALLOCATED(Carrier);
+    DECLARE_POOL_ALLOCATED(Carrier, MemoryCategory::Render);
 
 public:
     Carrier() { }
     void Init(const vec3& parInitialPosition, const quat& parIntialOrientation, const float parInitialTime);
     void Update(const float parCurrentTime);
+
+    void Shift(const vec3& Delta);
 
     void PushNewFullKeyframe(const vec3& parNewPosition, const quat& parNewOrientation, const float parTime);
     void PushNewPositionKeyframe(const vec3& parNewPosition, const float parTime);

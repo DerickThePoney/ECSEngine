@@ -8,7 +8,7 @@ struct VisualEffectDescriptor;
 
 struct SpecialEffectDescriptor
 {
-    DECLARE_POOL_ALLOCATED(SpecialEffectDescriptor);
+    DECLARE_POOL_ALLOCATED(SpecialEffectDescriptor, MemoryCategory::Render);
 
 public:
     void DrawInEditor();

@@ -8,7 +8,7 @@ namespace ECSEngine
 {
 namespace SavingSystem
 {
-IMPLEMENT_POOL_ALLOCATED(Buffer);
+IMPLEMENT_POOL_ALLOCATED(Buffer, MemoryCategory::SceneLoad);
 void Buffer::WriteData(u32 parId, u32 parSize, u8* parData)
 {
     GrowToAccomodateAtLeast(parSize + 2 * sizeof(u32));

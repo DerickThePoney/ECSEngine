@@ -6,7 +6,7 @@ namespace ECSEngine
 {
 namespace Rendering
 {
-IMPLEMENT_POOL_ALLOCATED(Carrier);
+IMPLEMENT_POOL_ALLOCATED(Carrier, MemoryCategory::Render);
 
 void Carrier::Init(const vec3& parInitialPosition, const quat& parIntialOrientation, const float parInitialTime)
 {
@@ -20,6 +20,11 @@ void Carrier::Update(const float parCurrentTime)
     FOrientation.Update(parCurrentTime);
 
     FLocalToWorld = Translation(FPosition.GetCurrentValue()) * (mat4)FOrientation.GetCurrentValue();
+}
+
+void Carrier::Shift(const vec3& Delta)
+{
+    FPosition.Shift(Delta);
 }
 
 void Carrier::PushNewFullKeyframe(const vec3& parNewPosition, const quat& parNewOrientation, const float parTime)

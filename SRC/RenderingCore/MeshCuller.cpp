@@ -32,5 +32,17 @@ bool CullMesh(const MeshHandle& parMeshHandle, const mat4& parLocalToWorldMatrix
 }
 
 } // namespace MeshFrustumCulling
+
+namespace DistanceCulling
+{
+bool ShouldDistanceCull(const vec3& parCameraPosition, const vec3& parObjectPosition, float parMaxRenderDistance)
+{
+    if (parMaxRenderDistance <= 0.f)
+        return false;
+
+    return LengthSq(parCameraPosition - parObjectPosition) > (parMaxRenderDistance * parMaxRenderDistance);
+}
+} // namespace DistanceCulling
+
 } // namespace Rendering
 } // namespace ECSEngine
