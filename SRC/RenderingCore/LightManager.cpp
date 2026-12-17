@@ -6,18 +6,48 @@ namespace ECSEngine
 {
 namespace Rendering
 {
-void LightManager::Initialize()
+
+class LightManagerSingleton : public Singleton<LightManagerSingleton>
+{
+public:
+    void Initialize();
+    void Shutdown();
+
+    void SetupSunLight(const vec4& parSunPosition, const vec4& parLightColor, const vec4& parAmbientColor, float parIntensity, bool parbCastShadows);
+
+    void UpdateLights();
+
+private:
+    void UpdateSunLight();
+
+private:
+    struct SunLight
+    {
+        vec4 FSunPosition;
+        vec4 FLightColor;
+        vec4 FAmbientColor;
+        float FIntensity = 0.f;
+        bool FbCastShadows = false;
+        bool FbActive = false;
+
+        bgfx::UniformHandle FSunUniform;
+    };
+
+    SunLight FSunLight;
+};
+
+void LightManagerSingleton::Initialize()
 {
     FSunLight.FSunUniform = bgfx::createUniform("u_SunLight", bgfx::UniformFreq::Frame, bgfx::UniformType::Vec4, 4);
     AssertRelease(bgfx::isValid(FSunLight.FSunUniform));
 }
 
-void LightManager::Shutdown()
+void LightManagerSingleton::Shutdown()
 {
     bgfx::destroy(FSunLight.FSunUniform);
 }
 
-void LightManager::SetupSunLight(const vec4& parSunPosition, const vec4& parLightColor, const vec4& parAmbientColor, float parIntensity, bool parbCastShadows)
+void LightManagerSingleton::SetupSunLight(const vec4& parSunPosition, const vec4& parLightColor, const vec4& parAmbientColor, float parIntensity, bool parbCastShadows)
 {
     FSunLight.FSunPosition = parSunPosition;
     FSunLight.FLightColor = parLightColor;
@@ -27,12 +57,12 @@ void LightManager::SetupSunLight(const vec4& parSunPosition, const vec4& parLigh
     FSunLight.FbActive = true;
 }
 
-void LightManager::UpdateLights()
+void LightManagerSingleton::UpdateLights()
 {
     UpdateSunLight();
 }
 
-void LightManager::UpdateSunLight()
+void LightManagerSingleton::UpdateSunLight()
 {
     AssertRelease(bgfx::isValid(FSunLight.FSunUniform));
     vec4 UniformArray[4];
@@ -44,5 +74,32 @@ void LightManager::UpdateSunLight()
     UniformArray[3].z = (FSunLight.FbCastShadows) ? 1.f : 0.f;
     bgfx::setUniform(FSunLight.FSunUniform, &UniformArray[0], 4);
 }
+
+namespace LightManager
+{
+void Initialize()
+{
+    LightManagerSingleton::CreateIFP();
+    LightManagerSingleton::Instance().Initialize();
+}
+
+void Shutdown()
+{
+    LightManagerSingleton::Instance().Shutdown();
+    LightManagerSingleton::Destroy();
+}
+
+void SetupSunLight(const vec4& parSunPosition, const vec4& parLightColor, const vec4& parAmbientColor, float parIntensity, bool parbCastShadows)
+{
+    LightManagerSingleton::Instance().SetupSunLight(parSunPosition, parLightColor, parAmbientColor, parIntensity, parbCastShadows);
+}
+
+void UpdateLights()
+{
+    LightManagerSingleton::Instance().UpdateLights();
+}
+
+} // namespace LightManager
+
 } // namespace Rendering
 } // namespace ECSEngine

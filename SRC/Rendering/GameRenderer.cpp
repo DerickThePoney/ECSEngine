@@ -155,7 +155,7 @@ void GameRenderer::Render()
         SCOPED_PROFILE(GameRenderer_Render_GeometryPassAndSelection);
 
         // Setup lights
-        LightManager::Instance().UpdateLights();
+        LightManager::UpdateLights();
 
         // Geometry pass and selection
         FGeometryCommandBuffer->SetViewTranform(view, proj);

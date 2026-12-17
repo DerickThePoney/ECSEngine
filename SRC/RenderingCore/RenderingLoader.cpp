@@ -39,8 +39,7 @@ bool RenderingLoader::VirtualInitialise()
 
     Rendering::FontTextureManager::CreateIFP();
 
-    Rendering::LightManager::CreateIFP();
-    Rendering::LightManager::Instance().Initialize();
+    Rendering::LightManager::Initialize();
 
     Rendering::MaterialManager::Initialise();
 
@@ -88,8 +87,7 @@ void RenderingLoader::VirtualShutdown()
 
     Rendering::MaterialManager::Shutdown();
 
-    Rendering::LightManager::Instance().Shutdown();
-    Rendering::LightManager::Destroy();
+    Rendering::LightManager::Shutdown();
 
     Rendering::FontTextureManager::Destroy();
 
