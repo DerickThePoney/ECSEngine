@@ -24,6 +24,50 @@ vec3 ComputeGravityDueToPlanet(const vec3& pos, const vec3& planetPos, const flo
     return Invert(Mu * r / lr_3);
 }
 
+// Kinematic orbits accelerate as -n^2 * offset. Sum that for the current parent and every ancestor that still orbits, up to the static sun.
+vec3 ComputeParentChainSpeedTerm(EntityId bodyId,
+      vec3 bodyPosition,
+      ModuleAccessor<OrbitalPathFollowerModule>& orbitFollowerAccessor,
+      ModuleAccessor<PlanetaryBodySampledDataModule>& bodySampleAccessor,
+      ModuleAccessor<RigidbodyModule>& rigidbodyAccessor)
+{
+    vec3 term(0.f);
+    for (int depth = 0; depth < 8; ++depth)
+    {
+        const OrbitalPathFollowerModule* const follower = orbitFollowerAccessor[bodyId];
+        if (follower == nullptr)
+            return term;
+
+        const EntityId parentId = follower->ParentObject();
+        AssertRelease(parentId.Valid());
+
+        const PlanetaryBodySampledDataModule* const parentSample = bodySampleAccessor[parentId];
+        AssertRelease(parentSample != nullptr);
+
+        vec3 parentPosition;
+        if (parentSample->Sample().FbValid)
+        {
+            parentPosition = parentSample->Sample().FPosition;
+        }
+        else
+        {
+            const RigidbodyModule* const parentBody = rigidbodyAccessor[parentId];
+            AssertRelease(parentBody != nullptr);
+            const bool hasCenter = Physics::GetBodyCenterOfMass(parentBody->BodyHandle(), parentPosition);
+            AssertRelease(hasCenter);
+        }
+
+        const float meanMotion = float(follower->MeanMotion());
+        term -= (meanMotion * meanMotion) * (bodyPosition - parentPosition);
+
+        bodyId = parentId;
+        bodyPosition = parentPosition;
+    }
+
+    AssertNotReached();
+    return term;
+}
+
 bool ApplyGravityOnActiveGroup(ModuleAccessor<RigidbodyModule>& rigidbodyAccessor,
       RocketManagerModule* rocket,
       const RocketGroupSample& vessel,
@@ -81,32 +125,8 @@ void PlanetGravitySystem::VirtualUpdate()
         const PlanetGravityModule* planetGravity = planetGravityAccessor[phase.FParentId];
         AssertRelease(planetGravity);
 
-        const OrbitalPathFollowerModule* const orbitFollowerModule = orbitFollowerAccessor[phase.FParentId];
-        vec3 planetSpeedGravityTerm;
-        if (orbitFollowerModule != nullptr)
-        {
-            EntityId ParentPlanet = orbitFollowerModule->ParentObject();
-            AssertRelease(ParentPlanet.Valid());
-
-            const PlanetaryBodySampledDataModule* parentPlanetSample = bodySampleAccessor[ParentPlanet];
-            AssertRelease(parentPlanetSample != nullptr);
-
-            vec3 parentPlanetPosition;
-            if (parentPlanetSample->Sample().FbValid)
-            {
-                parentPlanetPosition = parentPlanetSample->Sample().FPosition;
-            }
-            else
-            {
-                const RigidbodyModule* const parentPlanetRB = rigidbodyAccessor[ParentPlanet];
-                AssertRelease(parentPlanetRB != nullptr);
-                const bool hasPlanetCenter = Physics::GetBodyCenterOfMass(parentPlanetRB->BodyHandle(), parentPlanetPosition);
-                AssertRelease(hasPlanetCenter);
-            }
-
-            vec3 Offset = phase.FParentPosition - parentPlanetPosition;
-            planetSpeedGravityTerm -= float(orbitFollowerModule->MeanMotion() * orbitFollowerModule->MeanMotion()) * Offset;
-        }
+        const vec3 planetSpeedGravityTerm = PlanetGravityHelpers::ComputeParentChainSpeedTerm(
+              phase.FParentId, phase.FParentPosition, orbitFollowerAccessor, bodySampleAccessor, rigidbodyAccessor);
 
         PlanetGravityHelpers::ApplyGravityOnActiveGroup(
               rigidbodyAccessor, &rocket, phase.FVessel, phase.FParentPosition, planetSpeedGravityTerm, planetGravity->PlanetGravityConstant());
