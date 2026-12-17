@@ -10,6 +10,7 @@
 #include "Physics/PhysicsEngineConfiguration.h"
 #include "PlayerControlledRocketModule.h"
 #include "RenderingCore/GFXRepresentationManager.h"
+#include "RenderingCore/LightManager.h"
 #include "RocketManagerModule.h"
 
 namespace ECSEngine
@@ -57,6 +58,7 @@ void PhysicsFloatingOriginSystem::VirtualUpdate()
         {
             floatingOrigin.SetOrigin(floatingOrigin.Origin() + dvec3(rocketCOM.x, rocketCOM.y, rocketCOM.z));
             Rendering::GFXRepresentationManager::Instance().ShiftRepresentations(Shift);
+            Rendering::LightManager::ShiftLights(Shift);
         }
     }
 }

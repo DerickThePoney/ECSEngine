@@ -15,6 +15,7 @@ public:
 
     void SetupSunLight(const vec4& parSunPosition, const vec4& parLightColor, const vec4& parAmbientColor, float parIntensity, bool parbCastShadows);
 
+    void ShiftLights(const vec3& Delta);
     void UpdateLights();
 
 private:
@@ -57,6 +58,12 @@ void LightManagerSingleton::SetupSunLight(const vec4& parSunPosition, const vec4
     FSunLight.FbActive = true;
 }
 
+void LightManagerSingleton::ShiftLights(const vec3& Delta)
+{
+    // shift sun light
+    FSunLight.FSunPosition += vec4::MakeHomogeneousDirectionVec4(Delta);
+}
+
 void LightManagerSingleton::UpdateLights()
 {
     UpdateSunLight();
@@ -92,6 +99,11 @@ void Shutdown()
 void SetupSunLight(const vec4& parSunPosition, const vec4& parLightColor, const vec4& parAmbientColor, float parIntensity, bool parbCastShadows)
 {
     LightManagerSingleton::Instance().SetupSunLight(parSunPosition, parLightColor, parAmbientColor, parIntensity, parbCastShadows);
+}
+
+void ShiftLights(const vec3& Delta)
+{
+    LightManagerSingleton::Instance().ShiftLights(Delta);
 }
 
 void UpdateLights()
