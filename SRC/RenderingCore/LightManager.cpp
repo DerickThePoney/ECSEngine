@@ -72,7 +72,7 @@ void LightManagerSingleton::UpdateSunLight()
     UniformArray[3].x = FSunLight.FIntensity;
     UniformArray[3].y = (FSunLight.FbActive) ? 1.f : 0.f;
     UniformArray[3].z = (FSunLight.FbCastShadows) ? 1.f : 0.f;
-    bgfx::setUniform(FSunLight.FSunUniform, &UniformArray[0], 4);
+    bgfx::setFrameUniform(FSunLight.FSunUniform, &UniformArray[0], 4);
 }
 
 namespace LightManager
