@@ -80,6 +80,10 @@ void ReadMainCommandLine(int argc, char** argv)
             Configuration::SharedAssetsDirectory = argv[++i];
             Options.SharedAssetsDirectoryOverridden = true;
         }
+        else if (strcmp(argv[i], "--force-shader-compil") == 0)
+        {
+            Options.ForceShaderCompilation = true;
+        }
 #endif
         ++i;
     }

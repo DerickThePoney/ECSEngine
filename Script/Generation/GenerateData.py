@@ -18,6 +18,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--game', default='Colony', help='Prototype to cook. Shared assets are included.')
     parser.add_argument('-c', '--allowCompil', action="store_true", help='Allow compilation')
+    parser.add_argument('-fsc', '--forceShaderCompil', action="store_true", help='Force shader compilation')
 
     args = parser.parse_args()
     if args.game not in prototype_names():
@@ -37,7 +38,11 @@ def main():
         if not os.path.exists('bin/AssetCooker-x64-Release.exe'):
             return 1
 
-    result = subprocess.run(['../bin/AssetCooker-x64-Release.exe', '--game', args.game])
+    programLine = ['../bin/AssetCooker-x64-Release.exe', '--game', args.game]
+    if args.forceShaderCompil:
+        programLine.append('--force-shader-compil')
+
+    result = subprocess.run(programLine)
     if result.returncode != 0:
         print('Asset cooking failed')
     return result.returncode
