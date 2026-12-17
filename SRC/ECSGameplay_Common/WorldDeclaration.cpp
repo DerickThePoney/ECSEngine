@@ -12,6 +12,7 @@
 #include "PhysicsFloatingOriginModule.h"
 #include "PositionModule.h"
 #include "RigidbodyModule.h"
+#include "SunLightModule.h"
 #include "brigand/algorithms/for_each.hpp"
 #include "brigand/sequences/list.hpp"
 
@@ -22,7 +23,8 @@ using StandardControllers = brigand::list<ECSEngine::PositionModule,
       ECSEngine::ApparenceModule,
       ECSEngine::RigidbodyModule,
       ECSEngine::BoxColliderModule,
-      ECSEngine::PhysicsFloatingOriginModule>;
+      ECSEngine::PhysicsFloatingOriginModule,
+      ECSEngine::SunLightModule>;
 
 using CameraControllers = brigand::list<ECSEngine::PositionModule, ECSEngine::OrientationModule, ECSEngine::CameraMoverModule>;
 
