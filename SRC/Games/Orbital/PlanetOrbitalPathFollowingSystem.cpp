@@ -29,6 +29,13 @@ void PlanetOrbitalPathFollowingSystem::VirtualUpdate()
     AdvanceBy(DT);
 }
 
+vec3 MeanMotionVelocity(const OrbitalPathFollowerModule& follower)
+{
+    const double angle = follower.MeanMotion() * follower.CurrentTime() + (double)follower.OrbitPhase();
+    const float speed = float(follower.MeanMotion() * (double)follower.OrbitRadius());
+    return speed * vec3(float(-Sin(angle)), 0.f, float(Cos(angle)));
+}
+
 void PlanetOrbitalPathFollowingSystem::AdvanceBy(const double DT)
 {
     ModuleAccessor<OrbitalPathFollowerModule> pathFollowerAccessor(EEntityWorlds::STANDARD);
@@ -82,6 +89,33 @@ void PlanetOrbitalPathFollowingSystem::AdvanceBy(const double DT)
 
         Physics::SetBodyPosition(body->BodyHandle(), NewPosition);
         Physics::SetBodyVelocity(body->BodyHandle(), NewVelocity);
+    }
+
+    // Body velocity is the sum of this orbit and every ancestor orbit, up to the static sun.
+    // Coast energy and the trajectory sample subtract this velocity.
+    foreachitem(pathFollower, pathFollowerAccessor)
+    {
+        if (!pathFollower.Initialized())
+            continue;
+
+        if (planetGravityAccessor[pathFollower.UnitId()] == nullptr)
+            continue;
+
+        vec3 velocity = MeanMotionVelocity(pathFollower);
+        EntityId ancestorId = pathFollower.ParentObject();
+        for (int depth = 0; depth < 8 && ancestorId.Valid(); ++depth)
+        {
+            const OrbitalPathFollowerModule* const ancestor = pathFollowerAccessor[ancestorId];
+            if (ancestor == nullptr || !ancestor->Initialized())
+                break;
+
+            velocity += MeanMotionVelocity(*ancestor);
+            ancestorId = ancestor->ParentObject();
+        }
+
+        RigidbodyModule* body = rigidbodyAccessor[pathFollower.UnitId()];
+        AssertRelease(body != nullptr);
+        Physics::SetBodyVelocity(body->BodyHandle(), velocity);
     }
 }
 
