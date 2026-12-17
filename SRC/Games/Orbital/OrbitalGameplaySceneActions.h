@@ -32,13 +32,16 @@ public:
     void serialize(Archive& ar)
     {
         ar(cereal::base_class<parent_type>(this));
+        PROPERTYFIELD(SunTemplateName, "");
         PROPERTYFIELD(PlanetTemplateName, "");
         PROPERTYFIELD(MoonTemplateName, "");
     }
 
 private:
+    std::string FSunTemplateName = "Sun template name";
     std::string FPlanetTemplateName = "Planet template name";
     std::string FMoonTemplateName = "Moon template name";
+    const EntityTemplate* FSunTemplate = nullptr;
     const EntityTemplate* FPlanetTemplate = nullptr;
     const EntityTemplate* FMoonTemplate = nullptr;
 };

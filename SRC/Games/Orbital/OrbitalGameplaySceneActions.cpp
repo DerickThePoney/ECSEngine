@@ -34,6 +34,7 @@ CreateSolarSystemSceneAction::CreateSolarSystemSceneAction(const std::string& pa
 void CreateSolarSystemSceneAction::VirtualInitialise(const SceneScenario* parScene)
 {
     parent_type::VirtualInitialise(parScene);
+    FSunTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FSunTemplateName);
     FPlanetTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FPlanetTemplateName);
     FMoonTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FMoonTemplateName);
 }
@@ -44,6 +45,14 @@ void CreateSolarSystemSceneAction::VirtualDrawEditor()
 
     if (ShouldShowEditor())
     {
+        {
+            const auto OldTemplate = FSunTemplateName;
+            EDITOR_PROPERTY_ENTITY_TEMPLATE("Sun template", FSunTemplate, FSunTemplateName);
+            if (FSunTemplateName != OldTemplate)
+            {
+                FSunTemplate = EntityTemplateManager::Instance().GetEntityTemplate(FSunTemplateName);
+            }
+        }
         {
             const auto OldTemplate = FPlanetTemplateName;
             EDITOR_PROPERTY_ENTITY_TEMPLATE("Planet template", FPlanetTemplate, FPlanetTemplateName);
@@ -82,13 +91,20 @@ bool CreateSolarSystemSceneAction::VirtualDrawInSceneEditor(Rendering::DrawComma
     if (item == nullptr)
         return false;
 
-    DrawTemplate(FPlanetTemplate, vec3{ }, item, parCommandBuffer, parMaterial);
+    DrawTemplate(FSunTemplate, vec3{ }, item, parCommandBuffer, parMaterial);
 
-    const OrbitalPathFollowerModuleTemplate* const PathFollowerTemplate = (OrbitalPathFollowerModuleTemplate*)FMoonTemplate->GetModuleTemplate<OrbitalPathFollowerModule>();
-    AssertRelease(PathFollowerTemplate != nullptr);
+    const OrbitalPathFollowerModuleTemplate* const PlanetPathFollowerTemplate = (OrbitalPathFollowerModuleTemplate*)FPlanetTemplate->GetModuleTemplate<OrbitalPathFollowerModule>();
+    AssertRelease(PlanetPathFollowerTemplate != nullptr);
+    const vec3 PlanetPosition = PlanetPathFollowerTemplate->OrbitRadius() *
+          vec3{ Cos(PlanetPathFollowerTemplate->OrbitPhase()), 0.f, Sin(PlanetPathFollowerTemplate->OrbitPhase()) };
+    DrawTemplate(FPlanetTemplate, PlanetPosition, item, parCommandBuffer, parMaterial);
 
-    DrawTemplate(FMoonTemplate, PathFollowerTemplate->OrbitRadius() * vec3{ Cos(PathFollowerTemplate->OrbitPhase()), 0.f, Sin(PathFollowerTemplate->OrbitPhase()) }, item,
-          parCommandBuffer, parMaterial);
+    const OrbitalPathFollowerModuleTemplate* const MoonPathFollowerTemplate = (OrbitalPathFollowerModuleTemplate*)FMoonTemplate->GetModuleTemplate<OrbitalPathFollowerModule>();
+    AssertRelease(MoonPathFollowerTemplate != nullptr);
+
+    const vec3 MoonPosition = PlanetPosition +
+          MoonPathFollowerTemplate->OrbitRadius() * vec3{ Cos(MoonPathFollowerTemplate->OrbitPhase()), 0.f, Sin(MoonPathFollowerTemplate->OrbitPhase()) };
+    DrawTemplate(FMoonTemplate, MoonPosition, item, parCommandBuffer, parMaterial);
 
     return true;
 }
@@ -98,26 +114,40 @@ void CreateSolarSystemSceneAction::VirtualStart()
     parent_type::VirtualStart();
 
     AssertRelease(FSceneItem != nullptr);
+    AssertRelease(FSunTemplate != nullptr);
     AssertRelease(FPlanetTemplate != nullptr);
     AssertRelease(FMoonTemplate != nullptr);
 
     ModuleParameters::ParameterContainer container;
-    const vec3 PlanetPosition = FSceneItem->GetPosition();
+
+    // Spawn the sun
+    const vec3 SunPosition = FSceneItem->GetPosition();
     container.Set<ModuleParameters::Position>(FSceneItem->GetPosition());
     container.Set<ModuleParameters::EulerAnglesXYZ>(FSceneItem->GetEulerAngles());
 
-    EntityId PlanetId = EntityFactory::RequestCreateEntity(FPlanetTemplate, container);
-    PlanetarySOIManager::Instance().RegisterPlanet(PlanetId, EntityId());
+    EntityId SunId = EntityFactory::RequestCreateEntity(FSunTemplate, container);
+    PlanetarySOIManager::Instance().RegisterPlanet(SunId, EntityId());
 
-    const OrbitalPathFollowerModuleTemplate* const PathFollowerTemplate = (OrbitalPathFollowerModuleTemplate*)FMoonTemplate->GetModuleTemplate<OrbitalPathFollowerModule>();
-    AssertRelease(PathFollowerTemplate != nullptr);
+    // Spawn the planet
+    const OrbitalPathFollowerModuleTemplate* const PlanetPathFollowerTemplate = (OrbitalPathFollowerModuleTemplate*)FPlanetTemplate->GetModuleTemplate<OrbitalPathFollowerModule>();
+    AssertRelease(PlanetPathFollowerTemplate != nullptr);
+    const vec3 PlanetPosition = SunPosition +
+          PlanetPathFollowerTemplate->OrbitRadius() * vec3{ Cos(PlanetPathFollowerTemplate->OrbitPhase()), 0.f, Sin(PlanetPathFollowerTemplate->OrbitPhase()) };
+
+    container.Set<ModuleParameters::Position>(PlanetPosition);
+    container.Set<ModuleParameters::OwnerId>(SunId);
+    EntityId PlanetId = EntityFactory::RequestCreateEntity(FPlanetTemplate, container);
+    PlanetarySOIManager::Instance().RegisterPlanet(PlanetId, SunId);
+
+    // Spawn the moon
+    const OrbitalPathFollowerModuleTemplate* const MoonPathFollowerTemplate = (OrbitalPathFollowerModuleTemplate*)FMoonTemplate->GetModuleTemplate<OrbitalPathFollowerModule>();
+    AssertRelease(MoonPathFollowerTemplate != nullptr);
 
     container.Set<ModuleParameters::Position>(
-          PlanetPosition + PathFollowerTemplate->OrbitRadius() * vec3{ Cos(PathFollowerTemplate->OrbitPhase()), 0.f, Sin(PathFollowerTemplate->OrbitPhase()) });
+          PlanetPosition + MoonPathFollowerTemplate->OrbitRadius() * vec3{ Cos(MoonPathFollowerTemplate->OrbitPhase()), 0.f, Sin(MoonPathFollowerTemplate->OrbitPhase()) });
     container.Set<ModuleParameters::OwnerId>(PlanetId);
 
     EntityId MoonId = EntityFactory::RequestCreateEntity(FMoonTemplate, container);
-
     PlanetarySOIManager::Instance().RegisterPlanet(MoonId, PlanetId);
 
     Finish();
