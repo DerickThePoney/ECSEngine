@@ -398,7 +398,11 @@ void CompileShaders(const std::vector<std::string>& parShadersFiles)
     processes.reserve(parShadersFiles.size());
     foreachitemconst(file, parShadersFiles)
     {
-        if (!Options.ForceShaderCompilation && !ResourceCheck::HasFileChanged(file))
+        bool bShouldCompile = ResourceCheck::HasFileChanged(file);
+#ifndef COMPILE_FINAL
+        bShouldCompile = bShouldCompile || Options.ForceShaderCompilation;
+#endif
+        if (!bShouldCompile)
             continue;
         auto pos = file.find_last_of('\\');
         std::string fileNoPath = "";
