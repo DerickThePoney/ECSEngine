@@ -94,6 +94,29 @@ struct BodyPredictor
         return true;
     }
 
+    // Where the body is drawn this frame. Followers are drawn from this sample, not from a future Predict.
+    bool SampledPosition(const EntityId& id, dvec3& outPos) const
+    {
+        if (!id.Valid())
+            return false;
+
+        vec3 position;
+        const PlanetaryBodySampledDataModule* bodySample = FBodySamples[id];
+        if (bodySample != nullptr && bodySample->Sample().FbValid)
+        {
+            position = bodySample->Sample().FPosition;
+        }
+        else
+        {
+            const RigidbodyModule* body = FBodies[id];
+            if (body == nullptr || !Physics::GetBodyCenterOfMass(body->BodyHandle(), position))
+                return false;
+        }
+
+        outPos = dvec3(position.x, position.y, position.z);
+        return true;
+    }
+
     EntityId NextParent(const EntityId& current, const dvec3& worldPos, double time) const
     {
         if (!PlanetarySOIManager::HasInstance())
@@ -310,7 +333,6 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
       SampleCursor cursor,
       const BodyPredictor& predictor,
       ModuleAccessor<PlanetGravityModule>& gravityAccessor,
-      ModuleAccessor<OrbitalPathFollowerModule>& followerAccessor,
       const RocketTrajectoryDrawConfig& config,
       u32 sampleCount,
       u32 color,
@@ -325,60 +347,33 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
     };
 
     TrajectoryPolyline line;
-    line.FColor = LegColor(cursor.Leg);
-    line.FbClosed = false;
-    line.FbDashed = bDashed;
-    line.FParentId = cursor.Parent;
-    line.FLegOrigin = ToVec3(cursor.LegOrigin);
-    line.FPoints.push_back(ToVec3(cursor.WorldPos));
-    line.FTimes.push_back(cursor.Time);
+    dvec3 drawShift = dvec3(0.0);
 
-    TrajectoryPolyline currentFrameLine;
-    dvec3 currentFrameOrigin = dvec3(0.0);
-    bool bCurrentFrameLine = false;
+    // A leg is propagated around where its parent will be. Draw it around where that parent is now, so it sits on the body.
+    auto BeginLeg = [&]()
+    {
+        dvec3 anchor = cursor.LegOrigin;
+        dvec3 sampled;
+        if (predictor.SampledPosition(cursor.Parent, sampled))
+            anchor = sampled;
+        drawShift = anchor - cursor.LegOrigin;
+
+        line = TrajectoryPolyline{ };
+        line.FColor = LegColor(cursor.Leg);
+        line.FbClosed = false;
+        line.FbDashed = bDashed;
+        line.FParentId = cursor.Parent;
+        line.FLegOrigin = ToVec3(anchor);
+        line.FPoints.push_back(ToVec3(cursor.WorldPos + drawShift));
+        line.FTimes.push_back(cursor.Time);
+    };
 
     auto FinishLeg = [&]()
     {
-        const bool bClosed = line.FbClosed;
         PushLine(lines, line);
-        if (bCurrentFrameLine)
-        {
-            currentFrameLine.FbClosed = bClosed;
-            currentFrameLine.FbDashed = bDashed;
-            PushLine(lines, currentFrameLine);
-            bCurrentFrameLine = false;
-        }
     };
 
-    // A moving parent is also drawn where it is now. The coast's first leg already starts there, so a leg origin that matches the current position stays a single line.
-    auto StartCurrentFrameLine = [&]()
-    {
-        bCurrentFrameLine = false;
-        const OrbitalPathFollowerModule* legFollower = followerAccessor[cursor.Parent];
-        if (legFollower == nullptr || !legFollower->Initialized())
-            return;
-
-        dvec3 parentNow;
-        dvec3 parentVelocityNow;
-        if (!predictor.Predict(cursor.Parent, 0.0, parentNow, parentVelocityNow))
-            return;
-
-        if (LengthSq(parentNow - cursor.LegOrigin) < 1.0)
-            return;
-
-        currentFrameOrigin = parentNow;
-        currentFrameLine = TrajectoryPolyline{ };
-        currentFrameLine.FColor = line.FColor;
-        currentFrameLine.FbClosed = false;
-        currentFrameLine.FbDashed = bDashed;
-        currentFrameLine.FParentId = cursor.Parent;
-        currentFrameLine.FLegOrigin = ToVec3(currentFrameOrigin);
-        currentFrameLine.FPoints.push_back(ToVec3(parentNow + (cursor.WorldPos - cursor.LegOrigin)));
-        currentFrameLine.FTimes.push_back(cursor.Time);
-        bCurrentFrameLine = true;
-    };
-
-    StartCurrentFrameLine();
+    BeginLeg();
 
     while (cursor.Leg < MaxLegs)
     {
@@ -403,13 +398,8 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
             break;
         }
 
-        line.FPoints.push_back(ToVec3(cursor.LegOrigin + cursor.RelativePos));
+        line.FPoints.push_back(ToVec3(cursor.LegOrigin + cursor.RelativePos + drawShift));
         line.FTimes.push_back(cursor.Time);
-        if (bCurrentFrameLine)
-        {
-            currentFrameLine.FPoints.push_back(ToVec3(currentFrameOrigin + cursor.RelativePos));
-            currentFrameLine.FTimes.push_back(cursor.Time);
-        }
 
         bool bSwitched = false;
         if (!RecaptureIfNeeded(cursor, predictor, gravityAccessor, config.HyperbolaTimeCap(), sampleCount, bSwitched))
@@ -425,15 +415,7 @@ void SampleTrajectory(std::vector<TrajectoryPolyline>& lines,
         line.FbClosed = false;
         FinishLeg();
 
-        line = TrajectoryPolyline{ };
-        line.FColor = LegColor(cursor.Leg);
-        line.FbClosed = false;
-        line.FbDashed = bDashed;
-        line.FParentId = cursor.Parent;
-        line.FLegOrigin = ToVec3(cursor.LegOrigin);
-        line.FPoints.push_back(ToVec3(cursor.WorldPos));
-        line.FTimes.push_back(cursor.Time);
-        StartCurrentFrameLine();
+        BeginLeg();
     }
 }
 } // namespace
@@ -627,7 +609,7 @@ void RocketTrajectoryDrawerSystem::Build()
     // Burn-free coast. It stays the click target and is not cut where the node sits.
     {
         SCOPED_PROFILE(RocketTrajectory_SampleCoast);
-        SampleTrajectory(FPolylines, cursor, predictor, gravityAccessor, followerAccessor, config, sampleCount, 0u, true, false);
+        SampleTrajectory(FPolylines, cursor, predictor, gravityAccessor, config, sampleCount, 0u, true, false);
     }
 
     // Second propagator. Walk the same coast to the node, turn the prograde/normal/radial burn into a world delta-v, and sample that orbit.
@@ -669,7 +651,7 @@ void RocketTrajectoryDrawerSystem::Build()
 
     {
         SCOPED_PROFILE(RocketTrajectory_SamplePostBurn);
-        SampleTrajectory(FPolylines, burnCursor, predictor, gravityAccessor, followerAccessor, config, sampleCount, config.PostBurnColorPacked(), false, true);
+        SampleTrajectory(FPolylines, burnCursor, predictor, gravityAccessor, config, sampleCount, config.PostBurnColorPacked(), false, true);
     }
 }
 } // namespace ECSEngine
