@@ -13,6 +13,7 @@
 #include "GFXRepresentationManager.h"
 #include "GLFWDisplayWindowHandler.h"
 #include "ImguiRenderer.h"
+#include "LightManager.h"
 #include "MaterialManager.h"
 #include "MeshManager.h"
 #include "SkelettonManager.h"
@@ -37,6 +38,9 @@ bool RenderingLoader::VirtualInitialise()
     Rendering::TextureManager::Instance().Initialise();
 
     Rendering::FontTextureManager::CreateIFP();
+
+    Rendering::LightManager::CreateIFP();
+    Rendering::LightManager::Instance().Initialize();
 
     Rendering::MaterialManager::Initialise();
 
@@ -83,6 +87,9 @@ void RenderingLoader::VirtualShutdown()
     Rendering::MeshManager::Destroy();
 
     Rendering::MaterialManager::Shutdown();
+
+    Rendering::LightManager::Instance().Shutdown();
+    Rendering::LightManager::Destroy();
 
     Rendering::FontTextureManager::Destroy();
 

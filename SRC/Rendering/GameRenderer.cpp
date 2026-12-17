@@ -17,6 +17,7 @@
 #include "RenderingCore/GFXRepresentationManager.h"
 #include "RenderingCore/GFXSelectable.h"
 #include "RenderingCore/GLFWDisplayWindowHandler.h"
+#include "RenderingCore/LightManager.h"
 #include "RenderingCore/MaterialManager.h"
 #include "RenderingCore/MeshCuller.h"
 #include "RenderingCore/RenderPass.h"
@@ -152,6 +153,10 @@ void GameRenderer::Render()
 
     {
         SCOPED_PROFILE(GameRenderer_Render_GeometryPassAndSelection);
+
+        // Setup lights
+        LightManager::Instance().UpdateLights();
+
         // Geometry pass and selection
         FGeometryCommandBuffer->SetViewTranform(view, proj);
         FPickingRenderer->BeginSelectionPass(FGameplayCameraId);
